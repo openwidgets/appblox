@@ -104,7 +104,7 @@ select is(
 
 reset role;
 select throws_ok(
-  $update public.app_versions set html = '<script>changed</script>' where app_id = '93000000-0000-4000-8000-000000000001' and version = 2$,
+  $$$pdate public.app_versions set html = '<script>changed</script>' where app_id = '93000000-0000-4000-8000-000000000001' and version = 2$$,
   '55000', null,
   'the database immutability trigger rejects source snapshot mutation even for privileged sessions'
 );
