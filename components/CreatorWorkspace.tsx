@@ -88,7 +88,7 @@ export default function CreatorWorkspace({
         {apps.length ? apps.map((app) => (
           <article className="app-row" key={app.id}>
             <div><strong>{app.name}</strong><p>{app.description || "No description yet"} · /{app.slug}</p></div>
-            <div className="app-meta"><span>{app.status}</span><span>v{app.version}</span>{app.status === "draft" ? <a href={`/studio/apps/${app.id}`}>Open editor →</a> : null}<a href={`/studio/apps/${app.id}/releases`}>Manage releases →</a></div>
+            <div className="app-meta"><span>{app.status}</span><span>v{app.version}</span>{app.status === "draft" || app.status === "published" ? <a href={`/studio/apps/${app.id}`}>Open editor →</a> : null}<a href={`/studio/apps/${app.id}/releases`}>Manage releases →</a></div>
             {app.canManageAi ? <AppAiPolicyPanel appId={app.id} /> : null}
           </article>
         )) : <p className="empty-state">Your workspace is ready for its first app.</p>}
