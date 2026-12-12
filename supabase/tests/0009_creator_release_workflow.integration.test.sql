@@ -1,5 +1,5 @@
 begin;
-select plan(13);
+select plan(20);
 
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at)
 values
@@ -67,8 +67,43 @@ select is(
   2,
   'publishing sets the independent published version pointer'
 );
+select is(
+  public.save_creator_app_version(
+    '32000000-0000-4000-8000-000000000001',
+    '<main>v3</main>', '', ''
+  ),
+  3,
+  'creator can create a new immutable candidate for a published app'
+);
 select lives_ok(
-  $$ select public.rollback_app_release('32000000-0000-4000-8000-000000000001', 1) $$,
+  $ select public.submit_app_release('32000000-0000-4000-8000-000000000001', 3) $,
+  'owner can submit a later candidate while the existing release stays live'
+);
+select is(
+  (select status from public.apps where id = '32000000-0000-4000-8000-000000000001'),
+  'published',
+  'reviewing an update does not unpublish the current app'
+);
+select is(
+  (select published_version from public.apps where id = '32000000-0000-4000-8000-000000000001'),
+  2,
+  'the current public version remains unchanged during candidate review'
+);
+select lives_ok(
+  $ select public.approve_app_release('32000000-0000-4000-8000-000000000001', 3, true, true, true, 'Reviewed update') $,
+  'owner can attest the new candidate'
+);
+select lives_ok(
+  $ select public.publish_app_release('32000000-0000-4000-8000-000000000001', 3) $,
+  'the reviewed update can be published'
+);
+select is(
+  (select published_version from public.apps where id = '32000000-0000-4000-8000-000000000001'),
+  3,
+  'publishing an update advances only the public release pointer'
+);
+select lives_ok(
+  $ select public.rollback_app_release('32000000-0000-4000-8000-000000000001', 1) $,
   'owner can roll back to a previously reviewed immutable version'
 );
 select is(
