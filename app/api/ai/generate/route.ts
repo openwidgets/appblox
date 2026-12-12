@@ -34,13 +34,27 @@ export async function POST(request: Request) {
   if (parsed.data.payerSource !== "appblox") return NextResponse.json({ error: "The selected payer source is not connected yet. AppBlox will not silently switch to another payer." }, { status: 501 });
   const { data: app, error: appError } = await supabase.from("apps").select("id, tenant_id, status").eq("id", parsed.data.appId).maybeSingle();
   if (appError || !app || !["draft", "published"].includes(app.status)) return NextResponse.json({ error: "App not found or unavailable." }, { status: 404 });
-  const { data: membership } = await supabase.from("tenant_members").select("role").eq("tenant_id", app.tenant_id).eq("user_id", user.id).in("role", ["owner", "admin", "developer"]).maybeSingle();
-  if (!membership) return NextResponse.json({ error: "Creator access to this app is required for this initial gateway." }, { status: 403 });
+  const { data: membership } = await supabase.from("tenant_members").select("role")
+    .eq("tenant_id", app.tenant_id).eq("user_id", user.id)
+    .in("role", ["owner", "admin", "developer"]).maybeSingle();
+  const isCreator = !!membership;
+  if (!isCreator) {
+    const { data: installation } = await supabase.from("app_installations")
+      .select("id").eq("app_id", app.id).eq("tenant_id", app.tenant_id)
+      .eq("user_id", user.id).is("revoked_at", null).maybeSingle();
+    if (app.status !== "published" || app.visibility !== "public" || !installation) {
+      return NextResponse.json({ error: "Install this published app before using its AI features." }, { status: 403 });
+    }
+  }
+  const { data: aiPolicy } = await supabase.from("app_ai_policies")
+    .select("enabled, max_output_tokens").eq("app_id", app.id).maybeSingle();
+  if (!aiPolicy?.enabled) return NextResponse.json({ error: "AI features are not enabled by this app's creator." }, { status: 403 });
   const config = providerConfig();
   if (!config) return NextResponse.json({ error: "AppBlox AI provider is not configured with an allowed model and server-side credential." }, { status: 503 });
   const messages = parsed.data.messages as ChatMessage[];
   const inputChars = messages.reduce((sum, item) => sum + item.content.length, 0);
   if (inputChars < 1 || inputChars > 24_000) return NextResponse.json({ error: "Combined message content must be between 1 and 24,000 characters." }, { status: 400 });
+  if (parsed.data.maxOutputTokens > aiPolicy.max_output_tokens) return NextResponse.json({ error: "Requested output exceeds this app AI policy." }, { status: 400 });
   const washed = washMessages(messages, parsed.data.dataClassification);
   const requestId = crypto.randomUUID();
   const execution = await executeWashedGatewayRequest({
