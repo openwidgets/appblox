@@ -90,7 +90,7 @@ begin
      or new.visibility is distinct from old.visibility
      or new.version is distinct from old.version then
     action := current_setting('appblox.release_action', true);
-    if action not in ('publish','rollback') or auth.uid() is null then
+    if coalesce(action, '') not in ('publish','rollback') or auth.uid() is null then
       raise exception 'App release fields can only be changed by release workflow' using errcode = '42501';
     end if;
   end if;
@@ -141,7 +141,7 @@ returns uuid language plpgsql security definer
 set search_path = pg_catalog, public, pg_temp
 as $$
 declare actor uuid := auth.uid(); target_tenant uuid; target_version integer;
-  source_html text; source_css text; source_js text; digest text; review_id uuid;
+  source_html text; source_css text; source_js text; artifact_digest text; review_id uuid;
 begin
   if actor is null then raise exception 'Authentication required' using errcode = '28000'; end if;
   select a.tenant_id, a.version into target_tenant, target_version
@@ -158,12 +158,12 @@ begin
   if target_version <= (select a.version from public.apps a where a.id = target_app_id) then
     raise exception 'No unpublished version is available for review' using errcode = '22023';
   end if;
-  digest := encode(digest(convert_to(source_html || chr(0) || source_css || chr(0) || source_js, 'UTF8'), 'sha256'), 'hex');
+  artifact_digest := encode(digest(convert_to(source_html, 'UTF8') || decode('00','hex') || convert_to(source_css, 'UTF8') || decode('00','hex') || convert_to(source_js, 'UTF8'), 'sha256'), 'hex');
   insert into public.app_release_reviews(app_id, tenant_id, version, artifact_sha256, status, submitted_by)
-  values (target_app_id, target_tenant, target_version, digest, 'pending', actor)
+  values (target_app_id, target_tenant, target_version, artifact_digest, 'pending', actor)
   returning id into review_id;
   insert into public.app_release_events(app_id, tenant_id, version, event_type, artifact_sha256, actor_id, review_id)
-  values (target_app_id, target_tenant, target_version, 'submitted', digest, actor, review_id);
+  values (target_app_id, target_tenant, target_version, 'submitted', artifact_digest, actor, review_id);
   return review_id;
 end;
 $$;
@@ -173,7 +173,7 @@ returns integer language plpgsql security definer
 set search_path = pg_catalog, public, pg_temp
 as $$
 declare actor uuid := auth.uid(); target_tenant uuid; review public.app_release_reviews%rowtype;
-  current_status text; digest text;
+  current_status text; artifact_digest text;
 begin
   if actor is null then raise exception 'Authentication required' using errcode = '28000'; end if;
   select a.tenant_id, a.status into target_tenant, current_status
@@ -189,10 +189,10 @@ begin
   if review.submitted_by = actor then
     raise exception 'A different owner or admin must approve this release' using errcode = '42501';
   end if;
-  select encode(digest(convert_to(v.html || chr(0) || v.css || chr(0) || v.js, 'UTF8'), 'sha256'), 'hex')
-    into digest from public.app_versions v
+  select encode(digest(convert_to(v.html, 'UTF8') || decode('00','hex') || convert_to(v.css, 'UTF8') || decode('00','hex') || convert_to(v.js, 'UTF8'), 'sha256'), 'hex')
+    into artifact_digest from public.app_versions v
     where v.app_id = target_app_id and v.version = review.version and v.tenant_id = target_tenant;
-  if digest is null or digest <> review.artifact_sha256 then
+  if artifact_digest is null or artifact_digest <> review.artifact_sha256 then
     raise exception 'Release artifact integrity check failed' using errcode = '55000';
   end if;
   if review.version <> (select max(v.version) from public.app_versions v where v.app_id = target_app_id) then
@@ -205,7 +205,7 @@ begin
     review_notes = left(coalesce(reviewer_notes,''), 2000), reviewed_at = now()
     where id = review.id;
   insert into public.app_release_events(app_id, tenant_id, version, event_type, artifact_sha256, actor_id, review_id)
-  values (target_app_id, target_tenant, review.version, 'published', digest, actor, review.id);
+  values (target_app_id, target_tenant, review.version, 'published', artifact_digest, actor, review.id);
   return review.version;
 end;
 $$;
@@ -260,7 +260,7 @@ begin
   select v.html, v.css, v.js into source_html, source_css, source_js
     from public.app_versions v where v.app_id = target_app_id and v.version = target_version;
   if source_html is null then raise exception 'Rollback version not found' using errcode = 'P0002'; end if;
-  target_digest := encode(digest(convert_to(source_html || chr(0) || source_css || chr(0) || source_js, 'UTF8'), 'sha256'), 'hex');
+  target_digest := encode(digest(convert_to(source_html, 'UTF8') || decode('00','hex') || convert_to(source_css, 'UTF8') || decode('00','hex') || convert_to(source_js, 'UTF8'), 'sha256'), 'hex');
   perform set_config('appblox.release_action', 'rollback', true);
   update public.apps set version = target_version, updated_at = now() where id = target_app_id;
   insert into public.app_release_events(app_id, tenant_id, version, event_type, artifact_sha256, actor_id, reason)
