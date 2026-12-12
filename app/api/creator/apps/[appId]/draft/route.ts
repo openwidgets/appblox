@@ -36,7 +36,7 @@ export async function GET(_request: Request, context: Context) {
     .from("apps").select("id, tenant_id, name, description, status, visibility, version")
     .eq("id", appId).maybeSingle();
   if (appError || !app) return NextResponse.json({ error: "App not found or access denied." }, { status: 404 });
-  if (!((app.status === "draft" && app.visibility === "private") || (app.status === "published" && app.visibility === "public"))) {
+  if (!(((app.status === "draft" || app.status === "review") && app.visibility === "private") || (app.status === "published" && app.visibility === "public"))) {
     return NextResponse.json({ error: "Only private drafts can be edited here." }, { status: 409 });
   }
 
