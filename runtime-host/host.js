@@ -8,6 +8,7 @@
   const appId = params.get("appId") || "";
   const version = Number(params.get("version"));
   const maxHtmlBytes = 512 * 1024;
+  const maxBridgeBytes = 96 * 1024;
   let initialized = false;
   let bridgePort = null;
   let bridgeNonce = "";
@@ -39,6 +40,34 @@
     return typeof value === "string" && /^[A-Za-z0-9_-]{40,64}$/.test(value);
   }
 
+  function validRequestId(value) {
+    return typeof value === "string" && /^[A-Za-z0-9_-]{8,80}$/.test(value);
+  }
+
+  function safeSize(value, maxBytes) {
+    try {
+      return new TextEncoder().encode(JSON.stringify(value)).byteLength <= maxBytes;
+    } catch {
+      return false;
+    }
+  }
+
+  function validStorageRequest(data) {
+    if (!data || data.type !== "APPBLOX_STORAGE_REQUEST" || !validRequestId(data.requestId) ||
+        !safeSize(data, maxBridgeBytes)) return false;
+    if (data.operation === "get" || data.operation === "delete") {
+      return typeof data.key === "string" && /^[A-Za-z0-9._:-]{1,128}$/.test(data.key);
+    }
+    if (data.operation === "put") {
+      return typeof data.key === "string" && /^[A-Za-z0-9._:-]{1,128}$/.test(data.key) &&
+        typeof data.ciphertext === "string" && data.ciphertext.length <= 90000 &&
+        typeof data.nonce === "string" && data.nonce.length <= 128 &&
+        data.algorithm === "AES-256-GCM" &&
+        typeof data.keyVersion === "string" && data.keyVersion.length >= 1 && data.keyVersion.length <= 64;
+    }
+    return false;
+  }
+
   if (!validPlatformOrigin(config.platformOrigin)) {
     fail("Runtime deployment is not configured with an exact trusted AppBlox platform origin.");
     return;
@@ -68,8 +97,9 @@
 
   function onBridgeMessage(event) {
     const data = event.data;
-    if (!data || data.nonce !== bridgeNonce || data.appId !== appId || data.version !== version) {
-      fail("The runtime channel received an invalid or stale message.");
+    if (!data || data.nonce !== bridgeNonce || data.appId !== appId || data.version !== version ||
+        !safeSize(data, maxBridgeBytes)) {
+      fail("The runtime channel received an invalid or oversized message.");
       return;
     }
 
@@ -78,8 +108,6 @@
         fail("The app payload is invalid or exceeds the runtime size limit.");
         return;
       }
-      // Creator markup runs only in a nested opaque-origin frame. This frame receives no
-      // AppBlox cookies, credentials, storage, network access, or platform DOM references.
       const policy = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'\">";
       appFrame.srcdoc = "<!doctype html><html><head><meta charset=\"utf-8\">" + policy +
         "<meta name=\"referrer\" content=\"no-referrer\"></head><body>" + data.html + "</body></html>";
@@ -89,33 +117,62 @@
       return;
     }
 
+    if (data.type === "APPBLOX_STORAGE_RESULT" && validRequestId(data.requestId)) {
+      try {
+        appFrame.contentWindow?.postMessage({
+          type: "APPBLOX_STORAGE_RESULT",
+          requestId: data.requestId,
+          ok: data.ok === true,
+          result: data.ok === true ? data.result : undefined,
+          error: data.ok === true ? undefined : String(data.error || "Storage request failed.").slice(0, 180)
+        }, "*");
+      } catch {
+        // Ignore a frame that has navigated or closed.
+      }
+      return;
+    }
+
     if (data.type === "APPBLOX_CLOSE") {
       fail("This app session has ended.");
       return;
     }
-
-    // No capabilities are enabled in this first runtime slice. In particular, app code
-    // cannot obtain identity, profile, vault, storage, AI, or network access.
-    bridgePort.postMessage({
-      type: "APPBLOX_CAPABILITY_DENIED",
-      requestId: typeof data.requestId === "string" ? data.requestId.slice(0, 80) : null,
-      reason: "No runtime capabilities are enabled for this deployment.",
-      appId,
-      version,
-      nonce: bridgeNonce
-    });
   }
 
-  // App-frame messages are intentionally not bridged to the platform. This prevents an
-  // unreviewed app message from becoming an ambient authority or confused-deputy path.
   window.addEventListener("message", (event) => {
     if (event.source !== appFrame.contentWindow || event.origin !== "null") return;
-    // Capability requests are denied locally; no user or tenant data is returned.
-    try {
-      event.source.postMessage({ type: "APPBLOX_CAPABILITY_DENIED", reason: "No capabilities enabled." }, "*");
-    } catch {
-      // Ignore messages from a frame that has navigated or closed.
+    const data = event.data;
+    if (!validStorageRequest(data)) {
+      try {
+        event.source.postMessage({
+          type: "APPBLOX_STORAGE_RESULT",
+          requestId: data && validRequestId(data.requestId) ? data.requestId : "invalid_request",
+          ok: false,
+          error: "Unsupported or invalid storage request."
+        }, "*");
+      } catch {
+        // Ignore a frame that has navigated or closed.
+      }
+      return;
     }
+
+    if (!bridgePort || !initialized) {
+      event.source.postMessage({ type: "APPBLOX_STORAGE_RESULT", requestId: data.requestId, ok: false, error: "Runtime bridge is not ready." }, "*");
+      return;
+    }
+
+    bridgePort.postMessage({
+      type: "APPBLOX_STORAGE_REQUEST",
+      appId,
+      version,
+      nonce: bridgeNonce,
+      requestId: data.requestId,
+      operation: data.operation,
+      key: data.key,
+      ciphertext: data.ciphertext,
+      nonceValue: data.nonce,
+      algorithm: data.algorithm,
+      keyVersion: data.keyVersion
+    });
   });
 
   window.addEventListener("message", onBootstrap);
