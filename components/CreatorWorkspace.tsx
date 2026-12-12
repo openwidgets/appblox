@@ -2,11 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import AppAiPolicyPanel from "@/components/AppAiPolicyPanel";
 
 type Workspace = { id: string; name: string; slug: string; status: string };
 type CreatorApp = {
   id: string; tenant_id: string; name: string; slug: string;
-  description: string; visibility: string; status: string; version: number;
+  description: string; visibility: string; status: string; version: number; canManageAi: boolean;
 };
 
 export default function CreatorWorkspace({
@@ -88,6 +89,7 @@ export default function CreatorWorkspace({
           <article className="app-row" key={app.id}>
             <div><strong>{app.name}</strong><p>{app.description || "No description yet"} · /{app.slug}</p></div>
             <div className="app-meta"><span>{app.status}</span><span>v{app.version}</span><a href={`/studio/apps/${app.id}`}>Open editor →</a></div>
+            {app.canManageAi ? <AppAiPolicyPanel appId={app.id} /> : null}
           </article>
         )) : <p className="empty-state">Your workspace is ready for its first app.</p>}
       </div>

@@ -1,1 +1,32 @@
-{"name":"appblox","version":"0.1.0","private":true,"engines":{"node":">=20.11.0"},"scripts":{"dev":"next dev","build":"next build","start":"next start","typecheck":"tsc --noEmit"},"dependencies":{"@supabase/ssr":"^0.6.1","@supabase/supabase-js":"^2.49.1","next":"^15.2.0","react":"^19.0.0","react-dom":"^19.0.0","zod":"^3.24.2"},"devDependencies":{"@types/node":"^22.13.10","@types/react":"^19.0.10","@types/react-dom":"^19.0.4","typescript":"^5.8.2"}}
+{
+  "name": "appblox",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=20.11.0"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc --target ES2022 --module commonjs --moduleResolution node --strict --esModuleInterop --skipLibCheck --types node --outDir .test-build lib/ai/data-washing.ts tests/ai/data-washing.test.ts && node --test .test-build/tests/ai/data-washing.test.js && tsc --target ES2022 --module commonjs --moduleResolution node --strict --esModuleInterop --skipLibCheck --types node --outDir .test-build lib/ai/data-washing.ts lib/ai/execute-gateway.ts lib/ai/providers.ts tests/ai/gateway-execution.test.ts && node --test .test-build/tests/ai/gateway-execution.test.js && tsc --target ES2022 --module commonjs --moduleResolution node --strict --esModuleInterop --skipLibCheck --types node --outDir .test-build lib/ai/app-entitlement.ts tests/ai/app-entitlement.test.ts && node --test .test-build/tests/ai/app-entitlement.test.js && tsc --target ES2022 --module commonjs --moduleResolution node --strict --esModuleInterop --skipLibCheck --types node --outDir .test-build lib/runtime/config.ts lib/runtime/document.ts tests/runtime/runtime-config.test.ts tests/runtime/document.test.ts && node --test .test-build/tests/runtime/runtime-config.test.js .test-build/tests/runtime/document.test.js"
+  },
+  "dependencies": {
+    "@supabase/ssr": "^0.6.1",
+    "@supabase/supabase-js": "^2.49.1",
+    "next": "15.5.29",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "typescript": "^5.8.2"
+  },
+  "overrides": {
+    "postcss": "8.5.23"
+  }
+}

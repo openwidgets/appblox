@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import CreatorAppEditor from "@/components/CreatorAppEditor";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getIsolatedRuntimeOrigin } from "@/lib/runtime/config";
 
 type Context = { params: Promise<{ appId: string }> };
 
@@ -15,11 +16,11 @@ export default async function CreatorAppEditorPage({ params }: Context) {
     .eq("id", appId).maybeSingle();
   if (!app || app.status !== "draft" || app.visibility !== "private") notFound();
 
-  const runtimeOrigin = process.env.NEXT_PUBLIC_APPBLOX_RUNTIME_ORIGIN ?? "";
+  const runtime = getIsolatedRuntimeOrigin();
   return (
     <main className="shell studio-shell">
       <nav className="nav"><a className="brand" href="/">AppBlox</a><a href="/studio">← Creator workspace</a></nav>
-      <CreatorAppEditor appId={app.id} appName={app.name} runtimeOrigin={runtimeOrigin} />
+      <CreatorAppEditor appId={app.id} appName={app.name} runtimeOrigin={runtime.ok ? runtime.origin : ""} />
     </main>
   );
 }
