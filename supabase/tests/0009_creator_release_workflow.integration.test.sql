@@ -1,5 +1,5 @@
 begin;
-select plan(9);
+select plan(11);
 
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at)
 values
@@ -63,12 +63,22 @@ select is(
   1,
   'rollback changes the published pointer without changing snapshot sequence'
 );
+select ok(
+  not has_table_privilege('authenticated', 'public.apps', 'UPDATE')
+  and not has_table_privilege('authenticated', 'public.app_versions', 'UPDATE'),
+  'browser clients cannot update release pointers or immutable snapshots directly'
+);
 select throws_ok(
-  $$ update public.app_versions set html = '<p>tampered</p>' where app_id = '32000000-0000-4000-8000-000000000001' and version = 1 $$,
-  '55000', 'App versions are immutable',
-  'immutable snapshots cannot be edited in place'
+  $ update public.apps set status = 'published' where id = '32000000-0000-4000-8000-000000000001' $,
+  '42501', 'permission denied for table apps',
+  'browser clients cannot bypass the release state machine'
 );
 
 reset role;
+select throws_ok(
+  $ update public.app_versions set html = '<p>tampered</p>' where app_id = '32000000-0000-4000-8000-000000000001' and version = 1 $,
+  '55000', 'App versions are immutable',
+  'immutable snapshots cannot be edited in place'
+);
 select * from finish();
 rollback;
