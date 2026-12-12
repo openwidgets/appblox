@@ -40,6 +40,7 @@ select ok(
 );
 
 set local role service_role;
+select set_config('request.jwt.claim.role', 'service_role', true);
 select throws_ok(
   $$select public.record_ai_privacy_decision(
     null::uuid, null::uuid, null::uuid, 'general', 'general',
