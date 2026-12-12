@@ -71,13 +71,13 @@ before update or delete on ai_audit_mutation_probe
 for each row execute function public.prevent_ai_privacy_audit_mutation();
 insert into ai_audit_mutation_probe values (1);
 select throws_ok(
-  $update ai_audit_mutation_probe set id = 2 where id = 1$,
+  $q$update ai_audit_mutation_probe set id = 2 where id = 1$q$,
   '55000',
   'AI privacy audit records are append-only',
   'append-only trigger rejects updates'
 );
 select throws_ok(
-  $delete from ai_audit_mutation_probe where id = 1$,
+  $q$delete from ai_audit_mutation_probe where id = 1$q$,
   '55000',
   'AI privacy audit records are append-only',
   'append-only trigger rejects deletes'
