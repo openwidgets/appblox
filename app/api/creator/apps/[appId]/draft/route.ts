@@ -84,7 +84,9 @@ export async function POST(request: Request, context: Context) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
 
-  const parsed = contentSchema.safeParse(await request.json().catch(() => null));
+  const body = await readEditorBody(request);
+  if (body.error) return NextResponse.json({ error: body.error }, { status: body.status });
+  const parsed = contentSchema.safeParse(body.data);
   if (!parsed.success) return NextResponse.json({ error: "Editor content is invalid or too large." }, { status: 400 });
 
   const { data, error } = await supabase.rpc("save_creator_app_version", {
