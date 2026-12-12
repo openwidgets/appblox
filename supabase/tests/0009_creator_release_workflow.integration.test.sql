@@ -1,5 +1,5 @@
 begin;
-select plan(14);
+select plan(15);
 
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at)
 values
@@ -93,8 +93,8 @@ select throws_ok(
 );
 select throws_ok(
   $$update public.app_versions set html = '<script>changed</script>' where app_id = '93000000-0000-4000-8000-000000000001' and version = 2$$,
-  '55000', null,
-  'immutable source snapshots cannot be edited'
+  '42501', null,
+  'clients have no update privilege on immutable source snapshots'
 );
 select is(
   (select count(*)::integer from public.app_release_events where app_id = '93000000-0000-4000-8000-000000000001'),
@@ -103,5 +103,10 @@ select is(
 );
 
 reset role;
+select throws_ok(
+  $update public.app_versions set html = '<script>changed</script>' where app_id = '93000000-0000-4000-8000-000000000001' and version = 2$,
+  '55000', null,
+  'the database immutability trigger rejects source snapshot mutation even for privileged sessions'
+);
 select * from finish();
 rollback;
