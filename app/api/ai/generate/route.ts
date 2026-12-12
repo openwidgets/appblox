@@ -4,6 +4,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { washMessages, type ChatMessage } from "@/lib/ai/data-washing";
 import { callProvider, type ProviderName } from "@/lib/ai/providers";
+import { executeWashedGatewayRequest } from "@/lib/ai/execute-gateway";
 export const runtime = "nodejs";
 const requestSchema = z.object({
   appId: z.string().uuid(), payerSource: z.enum(["appblox", "user_byok", "creator_byok"]),
@@ -42,49 +43,72 @@ export async function POST(request: Request) {
   if (inputChars < 1 || inputChars > 24_000) return NextResponse.json({ error: "Combined message content must be between 1 and 24,000 characters." }, { status: 400 });
   const washed = washMessages(messages, parsed.data.dataClassification);
   const requestId = crypto.randomUUID();
-  try {
-    // Elevated credentials remain on the server. User authentication and creator
-    // membership were verified above using the caller's session before this write.
-    const auditClient = createSupabaseAdminClient();
-    const audit = await auditClient.rpc("record_ai_privacy_decision", {
-      target_request_id: requestId, target_app_id: app.id, target_user_id: user.id,
-      target_declared_classification: washed.declaredClassification,
-      target_effective_classification: washed.effectiveClassification,
-      target_detected_categories: washed.detectedCategories,
-      target_transformations: washed.transformations, target_redaction_counts: washed.redactions,
-      target_policy_version: washed.policyVersion, target_decision: washed.decision,
-      target_payer_source: parsed.data.payerSource, target_provider: config.provider,
-    });
-    if (audit.error) return NextResponse.json({ error: "Could not record the privacy decision. Provider dispatch was stopped." }, { status: 503 });
-  } catch {
-    return NextResponse.json({ error: "Could not record the privacy decision. Provider dispatch was stopped." }, { status: 503 });
-  }
-  if (washed.decision === "block") return NextResponse.json({
-    error: "This request contains data classified as sensitive and was blocked before external provider dispatch.",
-    privacy: { decision: "block", effectiveClassification: washed.effectiveClassification, detectedCategories: washed.detectedCategories, policyVersion: washed.policyVersion },
-  }, { status: 422, headers: { "Cache-Control": "no-store" } });
-  const washedChars = washed.messages.reduce((sum, item) => sum + item.content.length, 0);
-  const { data: reservationId, error: reserveError } = await supabase.rpc("reserve_ai_usage", {
-    target_app_id: app.id, target_request_id: requestId, target_payer_source: parsed.data.payerSource,
-    target_provider: config.provider, target_model: config.model,
-    target_output_tokens: parsed.data.maxOutputTokens, target_input_chars: washedChars,
+  const execution = await executeWashedGatewayRequest({
+    requestId, appId: app.id, userId: user.id, payerSource: "appblox",
+    provider: config.provider, model: config.model, apiKey: config.apiKey,
+    maxOutputTokens: parsed.data.maxOutputTokens, washed,
+  }, {
+    recordAudit: async (auditInput) => {
+      try {
+        const auditClient = createSupabaseAdminClient();
+        return await auditClient.rpc("record_ai_privacy_decision", {
+          target_request_id: auditInput.requestId, target_app_id: auditInput.appId,
+          target_user_id: auditInput.userId,
+          target_declared_classification: auditInput.declaredClassification,
+          target_effective_classification: auditInput.effectiveClassification,
+          target_detected_categories: auditInput.detectedCategories,
+          target_transformations: auditInput.transformations,
+          target_redaction_counts: auditInput.redactions,
+          target_policy_version: auditInput.policyVersion, target_decision: auditInput.decision,
+          target_payer_source: auditInput.payerSource, target_provider: auditInput.provider,
+        });
+      } catch {
+        return { error: new Error("Audit writer unavailable") };
+      }
+    },
+    reserveUsage: async (reservationInput) => {
+      const { data, error } = await supabase.rpc("reserve_ai_usage", {
+        target_app_id: reservationInput.appId, target_request_id: reservationInput.requestId,
+        target_payer_source: reservationInput.payerSource,
+        target_provider: reservationInput.provider, target_model: reservationInput.model,
+        target_output_tokens: reservationInput.maxOutputTokens,
+        target_input_chars: reservationInput.inputChars,
+      });
+      return { reservationId: data as string | null, error };
+    },
+    callProvider,
+    finalizeUsage: async (finalizeInput) => supabase.rpc("finalize_ai_usage", {
+      target_reservation_id: finalizeInput.reservationId,
+      request_succeeded: finalizeInput.succeeded,
+      actual_input_tokens: finalizeInput.inputTokens ?? null,
+      actual_output_tokens: finalizeInput.outputTokens ?? null,
+    }),
   });
-  if (reserveError || !reservationId) {
-    const limited = reserveError?.code === "54000";
-    return NextResponse.json({ error: limited ? "Daily AI allowance reached for this app." : "Could not reserve AI usage. Verify the AI usage migration and creator permissions." }, { status: limited ? 429 : 403 });
-  }
-  try {
-    const result = await callProvider({ provider: config.provider, model: config.model, apiKey: config.apiKey, messages: washed.messages, maxOutputTokens: parsed.data.maxOutputTokens });
-    await supabase.rpc("finalize_ai_usage", { target_reservation_id: reservationId, request_succeeded: true, actual_input_tokens: result.inputTokens, actual_output_tokens: result.outputTokens });
-    return NextResponse.json({
-      text: result.text, usage: { inputTokens: result.inputTokens, outputTokens: result.outputTokens },
-      privacy: { decision: "allow", declaredClassification: washed.declaredClassification, effectiveClassification: washed.effectiveClassification,
-        detectedCategories: washed.detectedCategories, transformations: washed.transformations,
-        redactions: washed.redactions, totalRedactions: washed.totalRedactions, policyVersion: washed.policyVersion },
-      payerSource: "appblox", provider: config.provider, model: config.model,
-    }, { headers: { "Cache-Control": "no-store" } });
-  } catch {
-    await supabase.rpc("finalize_ai_usage", { target_reservation_id: reservationId, request_succeeded: false });
-    return NextResponse.json({ error: "The configured AI provider request failed. No alternate provider or payer was selected.", payerSource: "appblox" }, { status: 502 });
-  }
+
+  if (execution.status === "audit_failed") return NextResponse.json({
+    error: "Could not record the privacy decision. Provider dispatch was stopped.",
+  }, { status: 503 });
+  if (execution.status === "blocked") return NextResponse.json({
+    error: "This request contains data classified as sensitive and was blocked before external provider dispatch.",
+    privacy: { decision: "block", effectiveClassification: washed.effectiveClassification,
+      detectedCategories: washed.detectedCategories, policyVersion: washed.policyVersion },
+  }, { status: 422, headers: { "Cache-Control": "no-store" } });
+  if (execution.status === "reservation_failed") return NextResponse.json({
+    error: execution.limited ? "Daily AI allowance reached for this app."
+      : "Could not reserve AI usage. Verify the AI usage migration and creator permissions.",
+  }, { status: execution.limited ? 429 : 403 });
+  if (execution.status === "provider_failed") return NextResponse.json({
+    error: "The configured AI provider request failed. No alternate provider or payer was selected.",
+    payerSource: "appblox",
+  }, { status: 502 });
+
+  const result = execution.result;
+  return NextResponse.json({
+    text: result.text, usage: { inputTokens: result.inputTokens, outputTokens: result.outputTokens },
+    privacy: { decision: "allow", declaredClassification: washed.declaredClassification,
+      effectiveClassification: washed.effectiveClassification, detectedCategories: washed.detectedCategories,
+      transformations: washed.transformations, redactions: washed.redactions,
+      totalRedactions: washed.totalRedactions, policyVersion: washed.policyVersion },
+    payerSource: "appblox", provider: config.provider, model: config.model,
+  }, { headers: { "Cache-Control": "no-store" } });
 }
