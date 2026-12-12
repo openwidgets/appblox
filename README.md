@@ -48,7 +48,7 @@ Implemented as an initial vertical slice:
 - Private app draft creation using the signed-in user's Supabase session and row-level security.
 - Creator studio listing of the signed-in user's workspaces and their apps.
 
-Still not implemented: visual app editor, code execution sandbox, secure publishing/review pipeline, central AI Gateway, client-side or end-to-end encryption, encrypted recovery, ten launch apps, and production-grade security/compliance operations. The earlier prototype and starter package are reference material, not evidence that these features are implemented.
+An initial isolated runtime host and platform-side MessageChannel frame component now exist in a separate deployable `runtime-host/` directory. The host is intentionally unconfigured until the platform origin is selected, is not yet mounted in a published-app route, and grants no app capabilities. Immutable app artifact retrieval, app-scoped capability APIs, network egress broker, isolated build workers, visual app editor, secure publishing/review pipeline, central AI Gateway, client-side or end-to-end encryption, encrypted recovery, ten launch apps, and production-grade security/compliance operations remain unimplemented. The earlier prototype and starter package are reference material, not evidence that these features are implemented.
 
 ## Development
 
