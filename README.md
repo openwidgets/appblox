@@ -78,3 +78,16 @@ Changes affecting identity, permissions, encryption, data processing, AI routing
 ## App runtime
 
 Published app launch is gated behind a separately hosted runtime. See [the runtime deployment and bridge contract](docs/runtime/published-app-runtime.md) before configuring `APPBLOX_RUNTIME_ORIGIN`. Creator code is not executed on the AppBlox origin.
+
+
+## Isolated runtime host
+
+The published-app launch path uses a separately deployed runtime service. The
+container implementation lives in `runtime-host/`; it must run on its own
+HTTPS origin and be configured with the exact AppBlox origin through
+`APPBLOX_PARENT_ORIGIN`. Configure the AppBlox web deployment with the
+server-only `APPBLOX_RUNTIME_ORIGIN`. See
+`docs/runtime/published-app-runtime.md` for deployment and security
+requirements. The host is not automatically deployed with the main app, and
+production enablement still requires browser security testing and independent
+review.
