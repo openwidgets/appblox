@@ -17,12 +17,14 @@ Endpoints:
 - `GET /api/creator/apps/:appId/ai-policy`: read policy for an owner/admin.
 - `PUT /api/creator/apps/:appId/ai-policy`: set `enabled`, `dailyRequestsPerUser`, and `maxOutputTokens`.
 
-The API does not yet include a creator UI for these controls.
+The Creator Studio app list now includes an expandable AI access settings panel for owner/admin users. It loads the policy and saves changes through the authenticated policy API.
 
 ## Installation lifecycle
 
+- `GET /apps` lists public published apps for signed-in users.
 - `POST /api/apps/:appId/install` installs a published public app for the signed-in user.
 - `DELETE /api/apps/:appId/install` revokes that user's installation.
+- The catalogue shows each user's installation state and supports install/uninstall without granting access to private vault data.
 - The `app_installations` table is not directly writable by browser roles. Authenticated users can read only their own installation rows; install/uninstall mutations go through `auth.uid()`-scoped RPCs.
 - A revoked installation does not authorize new AI usage reservations.
 
@@ -45,7 +47,8 @@ The existing AppBlox-managed payer is the only enabled payer. User/creator BYOK 
 
 - `tests/ai/app-entitlement.test.ts` covers installed-user, non-installed, private/unpublished, disabled-policy, output-ceiling, and creator-draft cases.
 - `supabase/tests/0007_app_install_ai_entitlements.test.sql` checks database grants and RLS policy installation.
+- `supabase/tests/0007_app_install_ai_entitlements.integration.test.sql` creates disposable users, tenant, and app fixtures inside a transaction; it exercises owner policy configuration, denied outsider updates, public-app installation, private-draft denial, successful AI reservation, daily quota rejection, uninstall, and denial after revocation. It requires a disposable Supabase test project and has not been executed here.
 - Run `npm test`, `supabase test db`, typecheck and build after applying migrations in order.
-- Live Supabase integration tests still need to prove installation/revocation, owner/admin-only policy writes, user-level quota isolation, and denied access after revocation.
+- The authored pgTAP integration scenario still needs execution against a disposable Supabase project. Additional production validation must test concurrent reservations, quota boundary races, app unpublishing after installation, and route-level behavior.
 
 This is an initial entitlement foundation, not a complete billing/subscription system, purchase entitlement, or production security certification. No payment or subscription status is inferred from installation.
