@@ -6,7 +6,7 @@ type Version = { version: number; created_at: string };
 type Approval = { version: number; reviewed_by: string; reviewed_at: string; review_note: string };
 type ReleaseEvent = { version: number; event_type: string; created_at: string };
 type State = {
-  app: { id: string; name: string; status: string; visibility: string; version: number; published_version: number | null };
+  app: { id: string; name: string; status: string; visibility: string; version: number; published_version: number | null; pending_version: number | null };
   versions: Version[]; approvals: Approval[]; events: ReleaseEvent[];
   canPublish: boolean; runtimeMessage: string;
 };
@@ -53,13 +53,13 @@ export default function CreatorPublicationPanel({ appId }: { appId: string }) {
   }
 
   const approvedVersions = new Set((state?.approvals ?? []).map((item) => item.version));
-  const isReview = state?.app.status === "review";
+  const isReview = state?.app.pending_version !== null && state?.app.pending_version !== undefined;
   return (
     <section style={{ margin: "20px 0", padding: 20, border: "1px solid #39334f", borderRadius: 14, background: "#151220" }}>
       <p className="eyebrow">RELEASE CONTROL</p>
       <h2 style={{ marginTop: 0 }}>Publish & version rollback</h2>
       {state ? <>
-        <p>App status: <strong>{state.app.status}</strong> · Latest snapshot: v{state.app.version} · Published: {state.app.published_version ? `v${state.app.published_version}` : "none"}</p>
+        <p>App status: <strong>{state.app.status}</strong> · Latest snapshot: v{state.app.version} · Published: {state.app.published_version ? `v${state.app.published_version}` : "none"} · Pending review: {state.app.pending_version ? `v${state.app.pending_version}` : "none"}</p>
         {!state.canPublish ? <p role="alert">{state.runtimeMessage} Publishing is disabled until the separate runtime host is configured.</p> : null}
         <label htmlFor="release-version">Immutable version</label>
         <select id="release-version" value={version} onChange={(event) => setVersion(event.target.value)} style={{ display: "block", width: "100%", margin: "8px 0 14px" }}>
@@ -67,7 +67,7 @@ export default function CreatorPublicationPanel({ appId }: { appId: string }) {
         </select>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button type="button" disabled={busy || !state.canPublish || !version || isReview} onClick={() => void act("submit")}>Submit selected version for review</button>
-          {isReview ? <button type="button" disabled={busy || !state.canPublish || !version} onClick={() => void act("publish")}>Publish reviewed version</button> : null}
+          {isReview ? <button type="button" disabled={busy || !state.canPublish || !version || Number(version) !== state.app.pending_version || !approvedVersions.has(Number(version))} onClick={() => void act("publish")}>Publish reviewed version</button> : null}
         </div>
         {isReview ? <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid #39334f" }}>
           <h3>Creator release review attestation</h3>
