@@ -131,6 +131,8 @@ declare
   v_actor uuid := auth.uid();
   v_tenant_id uuid;
   v_updated_at timestamptz;
+  v_record_count bigint;
+  v_total_bytes bigint;
 begin
   if v_actor is null then
     raise exception 'Authentication required' using errcode = '28000';
@@ -158,6 +160,21 @@ begin
       and g.revoked_at is null and (g.expires_at is null or g.expires_at > now())
   ) then
     raise exception 'Active app storage write consent required' using errcode = '42501';
+  end if;
+
+  -- Serialize quota checks per user/app so concurrent writes cannot bypass limits.
+  perform pg_advisory_xact_lock(hashtext(v_actor::text), hashtext(p_app_id::text));
+
+  select count(*), coalesce(sum(octet_length(s.ciphertext)), 0)
+    into v_record_count, v_total_bytes
+  from public.app_user_storage s
+  where s.user_id = v_actor and s.app_id = p_app_id and s.record_key <> p_record_key;
+
+  if v_record_count >= 1000 then
+    raise exception 'App storage record limit reached' using errcode = '54000';
+  end if;
+  if v_total_bytes + octet_length(p_ciphertext) > 10485760 then
+    raise exception 'App storage quota exceeded' using errcode = '54000';
   end if;
 
   insert into public.app_user_storage
