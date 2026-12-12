@@ -126,6 +126,28 @@ export default function AppRuntimeFrame({ appId, version, html, runtimeOrigin }:
   }
 
   useEffect(() => {
+    let active = true;
+    grantedActionsRef.current.clear();
+    setGrantIds([]);
+    void fetch(`/api/apps/${encodeURIComponent(appId)}/storage/consent`, {
+      method: "GET", credentials: "same-origin", cache: "no-store"
+    }).then(async (response) => {
+      if (!response.ok) return null;
+      return await response.json() as { grants?: Array<{ grant_id: string; actions: string[] }> };
+    }).then((body) => {
+      if (!active || !body?.grants) return;
+      const ids = body.grants.map((grant) => grant.grant_id).filter((id) => typeof id === "string");
+      const actions = body.grants.flatMap((grant) => grant.actions).filter((action): action is StorageAction => action === "read" || action === "write");
+      actions.forEach((action) => grantedActionsRef.current.add(action));
+      setGrantIds((current) => Array.from(new Set([...current, ...ids])));
+    }).catch(() => {
+      // The storage API still enforces consent server-side; failure to preload only
+      // means the app will ask the user again before attempting an operation.
+    });
+    return () => { active = false; };
+  }, [appId]);
+
+  useEffect(() => {
     let runtimeUrl: URL;
     try {
       runtimeUrl = new URL(runtimeOrigin);
