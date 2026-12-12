@@ -5,7 +5,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 type Workspace = { id: string; name: string; slug: string; status: string };
 type CreatorApp = {
   id: string; tenant_id: string; name: string; slug: string;
-  description: string; visibility: string; status: string; version: number;
+  description: string; visibility: string; status: string; version: number; canManageAi: boolean;
 };
 
 export default async function StudioPage() {
@@ -27,7 +27,12 @@ export default async function StudioPage() {
       .select("id, tenant_id, name, slug, description, visibility, status, version")
       .in("tenant_id", tenantIds)
       .order("created_at", { ascending: false });
-    apps = (appRows ?? []) as CreatorApp[];
+    const { data: adminMemberships } = await supabase.from("tenant_members")
+      .select("tenant_id").eq("user_id", user.id).in("role", ["owner", "admin"]);
+    const manageableTenantIds = new Set((adminMemberships ?? []).map((membership) => membership.tenant_id));
+    apps = (appRows ?? []).map((app) => ({
+      ...app, canManageAi: manageableTenantIds.has(app.tenant_id),
+    })) as CreatorApp[];
   }
 
   return (
