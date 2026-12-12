@@ -73,6 +73,7 @@
       rejectSession("App build is invalid or exceeds the runtime size limit."); return;
     }
     if (childPort) childPort.close();
+    pendingStorageRequests.clear();
     root.replaceChildren();
     const frame = document.createElement("iframe");
     frame.title = "Isolated creator app";
@@ -100,7 +101,7 @@
             (typeof data.ciphertext !== "string" || data.ciphertext.length < 1 || data.ciphertext.length > 90000 ||
              typeof data.nonceValue !== "string" || data.nonceValue.length < 1 || data.nonceValue.length > 128 ||
              data.algorithm !== "AES-256-GCM" || typeof data.keyVersion !== "string" ||
-             data.keyVersion.length < 1 || data.keyVersion.length > 64)) return;
+             data.keyVersion.length < 1 || data.keyVersion.length > 64)) { reject("Invalid encrypted storage envelope."); return; }
         bridgeRequestTimes.push(now);
         pendingStorageRequests.add(data.requestId);
         parentPort.postMessage(data);
