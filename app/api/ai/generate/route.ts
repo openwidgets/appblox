@@ -70,6 +70,9 @@ export async function POST(request: Request) {
   const messages = parsed.data.messages as ChatMessage[];
   const washed = washMessages(messages);
   const inputChars = washed.messages.reduce((sum, item) => sum + item.content.length, 0);
+  if (inputChars < 1 || inputChars > 24_000) {
+    return NextResponse.json({ error: "Combined message content must be between 1 and 24,000 characters." }, { status: 400 });
+  }
   const requestId = crypto.randomUUID();
   const { data: reservationId, error: reserveError } = await supabase.rpc("reserve_ai_usage", {
     target_app_id: app.id,
