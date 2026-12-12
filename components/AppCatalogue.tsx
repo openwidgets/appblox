@@ -27,7 +27,7 @@ export default function AppCatalogue({ apps, installedIds }: { apps: PublicApp[]
         if (isInstalled) next.delete(appId); else next.add(appId);
         return next;
       });
-      setNotice(isInstalled ? "App uninstalled. New AI requests will be denied." : "App installed. You can now use its enabled AI features.");
+      setNotice(isInstalled ? "App uninstalled. New AI requests will be denied." : "App installed. AI features are available only if the creator has enabled them.");
       router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not update app installation.");
