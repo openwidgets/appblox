@@ -47,6 +47,9 @@ create index if not exists app_release_events_app_created_idx
 alter table public.app_release_reviews enable row level security;
 alter table public.app_release_events enable row level security;
 revoke all on public.app_release_reviews, public.app_release_events from anon, authenticated;
+-- Authenticated creators may edit descriptive metadata, never the release pointer.
+revoke update on public.apps from authenticated;
+grant update (name, description, slug, updated_at) on public.apps to authenticated;
 grant select on public.app_release_reviews, public.app_release_events to authenticated;
 create policy "creator members read release reviews"
 on public.app_release_reviews for select to authenticated
@@ -89,8 +92,10 @@ begin
   if new.status is distinct from old.status
      or new.visibility is distinct from old.visibility
      or new.version is distinct from old.version then
-    action := current_setting('appblox.release_action', true);
-    if coalesce(action, '') not in ('publish','rollback') or auth.uid() is null then
+    if current_user <> (
+      select pg_get_userbyid(p.proowner) from pg_catalog.pg_proc p
+      where p.oid = 'public.publish_reviewed_app_release(uuid,text)'::regprocedure
+    ) then
       raise exception 'App release fields can only be changed by release workflow' using errcode = '42501';
     end if;
   end if;
@@ -198,8 +203,7 @@ begin
   if review.version <> (select max(v.version) from public.app_versions v where v.app_id = target_app_id) then
     raise exception 'A newer version exists; submit the latest version for review' using errcode = '40001';
   end if;
-  perform set_config('appblox.release_action', 'publish', true);
-  update public.apps set status = 'published', visibility = 'public', version = review.version,
+   update public.apps set status = 'published', visibility = 'public', version = review.version,
     updated_at = now() where id = target_app_id;
   update public.app_release_reviews set status = 'published', reviewed_by = actor,
     review_notes = left(coalesce(reviewer_notes,''), 2000), reviewed_at = now()
@@ -261,8 +265,7 @@ begin
     from public.app_versions v where v.app_id = target_app_id and v.version = target_version;
   if source_html is null then raise exception 'Rollback version not found' using errcode = 'P0002'; end if;
   target_digest := encode(digest(convert_to(source_html, 'UTF8') || decode('00','hex') || convert_to(source_css, 'UTF8') || decode('00','hex') || convert_to(source_js, 'UTF8'), 'sha256'), 'hex');
-  perform set_config('appblox.release_action', 'rollback', true);
-  update public.apps set version = target_version, updated_at = now() where id = target_app_id;
+   update public.apps set version = target_version, updated_at = now() where id = target_app_id;
   insert into public.app_release_events(app_id, tenant_id, version, event_type, artifact_sha256, actor_id, reason)
   values (target_app_id, target_tenant, target_version, 'rolled_back', target_digest, actor, trim(rollback_reason));
   return target_version;
