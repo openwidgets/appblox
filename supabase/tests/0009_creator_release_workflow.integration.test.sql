@@ -76,7 +76,7 @@ select is(
   'creator can create a new immutable candidate for a published app'
 );
 select lives_ok(
-  $ select public.submit_app_release('32000000-0000-4000-8000-000000000001', 3) $,
+  $q$ select public.submit_app_release('32000000-0000-4000-8000-000000000001', 3) $q$,
   'owner can submit a later candidate while the existing release stays live'
 );
 select is(
@@ -90,11 +90,11 @@ select is(
   'the current public version remains unchanged during candidate review'
 );
 select lives_ok(
-  $ select public.approve_app_release('32000000-0000-4000-8000-000000000001', 3, true, true, true, 'Reviewed update') $,
+  $q$ select public.approve_app_release('32000000-0000-4000-8000-000000000001', 3, true, true, true, 'Reviewed update') $q$,
   'owner can attest the new candidate'
 );
 select lives_ok(
-  $ select public.publish_app_release('32000000-0000-4000-8000-000000000001', 3) $,
+  $q$ select public.publish_app_release('32000000-0000-4000-8000-000000000001', 3) $q$,
   'the reviewed update can be published'
 );
 select is(
@@ -103,7 +103,7 @@ select is(
   'publishing an update advances only the public release pointer'
 );
 select lives_ok(
-  $ select public.rollback_app_release('32000000-0000-4000-8000-000000000001', 1) $,
+  $q$ select public.rollback_app_release('32000000-0000-4000-8000-000000000001', 1) $q$,
   'owner can roll back to a previously reviewed immutable version'
 );
 select is(
