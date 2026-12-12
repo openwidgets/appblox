@@ -42,6 +42,7 @@ begin
     raise exception 'Authentication required' using errcode = '28000';
   end if;
   if p_actions is null or cardinality(p_actions) < 1 or cardinality(p_actions) > 2
+     or array_position(p_actions, null) is not null
      or not (p_actions <@ array['read','write']::text[]) then
     raise exception 'Invalid storage consent actions' using errcode = '22023';
   end if;
@@ -295,11 +296,11 @@ begin
 end;
 $$;
 
-revoke all on function public.grant_app_storage_consent(uuid, text[], timestamptz) from public;
-revoke all on function public.revoke_app_storage_consent(uuid, uuid) from public;
-revoke all on function public.put_app_storage(uuid, text, text, text, text) from public;
-revoke all on function public.get_app_storage(uuid, text) from public;
-revoke all on function public.delete_app_storage(uuid, text) from public;
+revoke all on function public.grant_app_storage_consent(uuid, text[], timestamptz) from public, anon, authenticated;
+revoke all on function public.revoke_app_storage_consent(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.put_app_storage(uuid, text, text, text, text) from public, anon, authenticated;
+revoke all on function public.get_app_storage(uuid, text) from public, anon, authenticated;
+revoke all on function public.delete_app_storage(uuid, text) from public, anon, authenticated;
 
 grant execute on function public.grant_app_storage_consent(uuid, text[], timestamptz) to authenticated;
 grant execute on function public.revoke_app_storage_consent(uuid, uuid) to authenticated;
