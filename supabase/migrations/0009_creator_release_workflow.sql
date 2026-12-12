@@ -1,4 +1,16 @@
 -- Controlled immutable release workflow: submit, independently approve/publish, and rollback.
+drop policy if exists "apps_insert_creator_member" on public.apps;
+create policy "apps_insert_private_draft_only"
+on public.apps for insert to authenticated
+with check (
+  status = 'draft' and visibility = 'private' and version = 1
+  and exists (
+    select 1 from public.tenant_members m
+    where m.tenant_id = apps.tenant_id and m.user_id = auth.uid()
+      and m.role in ('owner','admin','developer')
+  )
+);
+
 create table if not exists public.app_release_reviews (
   id uuid primary key default gen_random_uuid(),
   app_id uuid not null references public.apps(id) on delete cascade,
@@ -26,6 +38,7 @@ create table if not exists public.app_release_events (
   artifact_sha256 text not null check (artifact_sha256 ~ '^[a-f0-9]{64}$'),
   actor_id uuid not null references auth.users(id),
   review_id uuid references public.app_release_reviews(id),
+  reason text not null default '',
   created_at timestamptz not null default now()
 );
 create index if not exists app_release_events_app_created_idx
@@ -113,8 +126,8 @@ begin
     select 1 from public.tenant_members m where m.tenant_id = target_tenant
       and m.user_id = actor and m.role in ('owner','admin','developer')
   ) then raise exception 'Creator access required' using errcode = '42501'; end if;
-  select coalesce(max(v.version), 0) + 1 into next_version
-    from public.app_versions v where v.app_id = target_app_id;
+  select greatest(coalesce(max(v.version), 0), (select a.version from public.apps a where a.id = target_app_id)) + 1
+    into next_version from public.app_versions v where v.app_id = target_app_id;
   insert into public.app_versions(app_id, tenant_id, version, html, css, js, created_by)
   values (target_app_id, target_tenant, next_version, source_html, source_css, source_js, actor);
   return next_version;
@@ -239,15 +252,19 @@ begin
     select 1 from public.tenant_members m where m.tenant_id = target_tenant
       and m.user_id = actor and m.role in ('owner','admin')
   ) then raise exception 'App owner or admin rollback access required' using errcode = '42501'; end if;
-  if target_version = current_version then raise exception 'App is already on that version' using errcode = '22023'; end if;
+  if target_version >= current_version then raise exception 'Rollback target must be an earlier published version' using errcode = '22023'; end if;
+  if not exists (select 1 from public.app_release_events e
+    where e.app_id = target_app_id and e.version = target_version and e.event_type in ('published','rolled_back')) then
+    raise exception 'Rollback target was never released' using errcode = '22023';
+  end if;
   select v.html, v.css, v.js into source_html, source_css, source_js
     from public.app_versions v where v.app_id = target_app_id and v.version = target_version;
   if source_html is null then raise exception 'Rollback version not found' using errcode = 'P0002'; end if;
   target_digest := encode(digest(convert_to(source_html || chr(0) || source_css || chr(0) || source_js, 'UTF8'), 'sha256'), 'hex');
   perform set_config('appblox.release_action', 'rollback', true);
   update public.apps set version = target_version, updated_at = now() where id = target_app_id;
-  insert into public.app_release_events(app_id, tenant_id, version, event_type, artifact_sha256, actor_id)
-  values (target_app_id, target_tenant, target_version, 'rolled_back', target_digest, actor);
+  insert into public.app_release_events(app_id, tenant_id, version, event_type, artifact_sha256, actor_id, reason)
+  values (target_app_id, target_tenant, target_version, 'rolled_back', target_digest, actor, trim(rollback_reason));
   return target_version;
 end;
 $$;
