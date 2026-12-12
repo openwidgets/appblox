@@ -12,6 +12,8 @@ jobs:
         with:
           node-version: 20
       - run: npm install
+      - name: Export generated lockfile for reproducible dependency pinning
+        run: base64 -w0 package-lock.json | fold -w 3000 | sed 's/^/APPBLOX_LOCKFILE_CHUNK:/'
       - name: Report dependency advisories
         run: |
           npm audit --json > npm-audit.json || true
