@@ -86,7 +86,7 @@ export default function CreatorAppEditor({ appId, appName, runtimeOrigin }: Prop
         <button type="button" onClick={() => void createVersion()} disabled={!loaded || busy}>Create version snapshot</button>
         <span role="status" style={{ fontSize: 13, color: "#bdb6d5" }}>{message}</span>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 420px), 1fr))", gap: 16 }}>
         <section style={{ minWidth: 0 }}>
           <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
             {(["html", "css", "js"] as const).map((name) => (
