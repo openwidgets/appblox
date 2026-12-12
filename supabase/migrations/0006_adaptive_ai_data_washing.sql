@@ -69,14 +69,14 @@ begin
      ]::text[] is not true
      or target_redaction_counts is null
      or jsonb_typeof(target_redaction_counts) <> 'object'
-     or jsonb_object_length(target_redaction_counts) <> 5
+     or case when jsonb_typeof(target_redaction_counts) = 'object' then jsonb_object_length(target_redaction_counts) <> 5 else true end
      or (target_redaction_counts - array['email','phone','credential','governmentId','paymentCard']::text[]) <> '{}'::jsonb
-     or exists (
+     or case when jsonb_typeof(target_redaction_counts) = 'object' then exists (
        select 1 from jsonb_each(target_redaction_counts) e
        where jsonb_typeof(e.value) <> 'number'
           or (e.value #>> '{}')::numeric < 0
           or (e.value #>> '{}')::numeric <> trunc((e.value #>> '{}')::numeric)
-     )
+     ) else true end
      or octet_length(target_redaction_counts::text) > 2048 then
     raise exception 'Invalid AI privacy audit metadata' using errcode = '22023';
   end if;
