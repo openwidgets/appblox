@@ -5,6 +5,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { washMessages, type ChatMessage } from "@/lib/ai/data-washing";
 import { callProvider, type ProviderName } from "@/lib/ai/providers";
 import { executeWashedGatewayRequest } from "@/lib/ai/execute-gateway";
+import { evaluateAppAiEntitlement } from "@/lib/ai/app-entitlement";
 export const runtime = "nodejs";
 const requestSchema = z.object({
   appId: z.string().uuid(), payerSource: z.enum(["appblox", "user_byok", "creator_byok"]),
@@ -38,23 +39,36 @@ export async function POST(request: Request) {
     .eq("tenant_id", app.tenant_id).eq("user_id", user.id)
     .in("role", ["owner", "admin", "developer"]).maybeSingle();
   const isCreator = !!membership;
+  let hasActiveInstallation = false;
   if (!isCreator) {
     const { data: installation } = await supabase.from("app_installations")
       .select("id").eq("app_id", app.id).eq("tenant_id", app.tenant_id)
       .eq("user_id", user.id).is("revoked_at", null).maybeSingle();
-    if (app.status !== "published" || app.visibility !== "public" || !installation) {
-      return NextResponse.json({ error: "Install this published app before using its AI features." }, { status: 403 });
-    }
+    hasActiveInstallation = !!installation;
   }
   const { data: aiPolicy } = await supabase.from("app_ai_policies")
     .select("enabled, max_output_tokens").eq("app_id", app.id).maybeSingle();
-  if (!aiPolicy?.enabled) return NextResponse.json({ error: "AI features are not enabled by this app's creator." }, { status: 403 });
+  const entitlement = evaluateAppAiEntitlement({
+    appStatus: app.status, appVisibility: app.visibility, isCreator,
+    hasActiveInstallation, aiEnabled: !!aiPolicy?.enabled,
+    requestedOutputTokens: parsed.data.maxOutputTokens,
+    policyMaxOutputTokens: aiPolicy?.max_output_tokens ?? 0,
+  });
+  if (!entitlement.allowed) {
+    const message = entitlement.reason === "not_installed"
+      ? "Install this published app before using its AI features."
+      : entitlement.reason === "ai_disabled"
+        ? "AI features are not enabled by this app's creator."
+        : entitlement.reason === "output_limit_exceeded"
+          ? "Requested output exceeds this app AI policy."
+          : "Only published public apps are available to installed users.";
+    return NextResponse.json({ error: message }, { status: 403 });
+  }
   const config = providerConfig();
   if (!config) return NextResponse.json({ error: "AppBlox AI provider is not configured with an allowed model and server-side credential." }, { status: 503 });
   const messages = parsed.data.messages as ChatMessage[];
   const inputChars = messages.reduce((sum, item) => sum + item.content.length, 0);
   if (inputChars < 1 || inputChars > 24_000) return NextResponse.json({ error: "Combined message content must be between 1 and 24,000 characters." }, { status: 400 });
-  if (parsed.data.maxOutputTokens > aiPolicy.max_output_tokens) return NextResponse.json({ error: "Requested output exceeds this app AI policy." }, { status: 400 });
   const washed = washMessages(messages, parsed.data.dataClassification);
   const requestId = crypto.randomUUID();
   const execution = await executeWashedGatewayRequest({
