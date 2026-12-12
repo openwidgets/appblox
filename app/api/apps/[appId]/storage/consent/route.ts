@@ -9,6 +9,20 @@ const grantSchema = z.object({
   expiresAt: z.string().datetime({ offset: true }).nullable().optional(),
 }).strict();
 
+export async function GET(_request: Request, context: RouteContext) {
+  const { appId } = await context.params;
+  if (!isValidUuid(appId)) return NextResponse.json({ error: "Invalid app ID." }, { status: 400 });
+  const { supabase, user } = await getAuthenticatedUser();
+  if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+
+  const { data, error } = await supabase.rpc("list_app_storage_consents", { p_app_id: appId });
+  if (error) {
+    if (error.code === "P0002") return NextResponse.json({ error: "Published app not found." }, { status: 404 });
+    return NextResponse.json({ error: "Could not list app storage permissions." }, { status: 500 });
+  }
+  return NextResponse.json({ grants: data ?? [] }, { headers: { "Cache-Control": "no-store" } });
+}
+
 export async function POST(request: Request, context: RouteContext) {
   if (!sameOriginMutation(request)) return NextResponse.json({ error: "Cross-origin request blocked." }, { status: 403 });
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
