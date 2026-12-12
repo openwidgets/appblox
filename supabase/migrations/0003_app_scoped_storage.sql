@@ -52,7 +52,8 @@ begin
 
   select a.tenant_id into v_tenant_id
   from public.apps a
-  where a.id = p_app_id and a.visibility = 'public' and a.status = 'published';
+  where a.id = p_app_id and a.visibility = 'public' and a.status = 'published'
+  for share;
 
   if v_tenant_id is null then
     raise exception 'Published public app not found' using errcode = 'P0002';
@@ -151,14 +152,14 @@ begin
     raise exception 'Published public app not found' using errcode = 'P0002';
   end if;
 
-  if not exists (
-    select 1 from public.consent_grants g
-    where g.user_id = v_actor and g.app_id = p_app_id and g.tenant_id = v_tenant_id
-      and g.purpose = 'app_storage'
-      and g.data_categories @> array['app_storage']::text[]
-      and g.actions @> array['write']::text[]
-      and g.revoked_at is null and (g.expires_at is null or g.expires_at > now())
-  ) then
+  perform 1 from public.consent_grants g
+  where g.user_id = v_actor and g.app_id = p_app_id and g.tenant_id = v_tenant_id
+    and g.purpose = 'app_storage'
+    and g.data_categories @> array['app_storage']::text[]
+    and g.actions @> array['write']::text[]
+    and g.revoked_at is null and (g.expires_at is null or g.expires_at > now())
+  for update;
+  if not found then
     raise exception 'Active app storage write consent required' using errcode = '42501';
   end if;
 
@@ -231,14 +232,14 @@ begin
     raise exception 'Published public app not found' using errcode = 'P0002';
   end if;
 
-  if not exists (
-    select 1 from public.consent_grants g
-    where g.user_id = v_actor and g.app_id = p_app_id and g.tenant_id = v_tenant_id
-      and g.purpose = 'app_storage'
-      and g.data_categories @> array['app_storage']::text[]
-      and g.actions @> array['read']::text[]
-      and g.revoked_at is null and (g.expires_at is null or g.expires_at > now())
-  ) then
+  perform 1 from public.consent_grants g
+  where g.user_id = v_actor and g.app_id = p_app_id and g.tenant_id = v_tenant_id
+    and g.purpose = 'app_storage'
+    and g.data_categories @> array['app_storage']::text[]
+    and g.actions @> array['read']::text[]
+    and g.revoked_at is null and (g.expires_at is null or g.expires_at > now())
+  for share;
+  if not found then
     raise exception 'Active app storage read consent required' using errcode = '42501';
   end if;
 
