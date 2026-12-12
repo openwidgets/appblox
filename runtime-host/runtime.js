@@ -43,15 +43,15 @@
         else waiter.reject(new Error(typeof result.error === "string" ? result.error : "App storage request failed."));
       };
       port.start();
-      const storage = Object.freeze({
-        get: (key) => send("get", { key }),
-        put: (record) => send("put", { key: record && record.key, ciphertext: record && record.ciphertext,
-          nonceValue: record && record.nonce, algorithm: record && record.algorithm, keyVersion: record && record.keyVersion }),
-        delete: (key) => send("delete", { key })
-      });
-      Object.defineProperty(window, "AppBlox", { value: Object.freeze({ storage }), writable: false, configurable: false });
       window.dispatchEvent(new Event("appblox:ready"));
     });
+    const storage = Object.freeze({
+      get: (key) => send("get", { key }),
+      put: (record) => send("put", { key: record && record.key, ciphertext: record && record.ciphertext,
+        nonceValue: record && record.nonce, algorithm: record && record.algorithm, keyVersion: record && record.keyVersion }),
+      delete: (key) => send("delete", { key })
+    });
+    Object.defineProperty(window, "AppBlox", { value: Object.freeze({ storage }), writable: false, configurable: false });
   }
   const childBridge = "(" + childBootstrap.toString() + ")();";
   function validEnvelope(data) {
