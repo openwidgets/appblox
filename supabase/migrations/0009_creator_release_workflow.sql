@@ -2,7 +2,7 @@
 -- apps.version remains the monotonically increasing snapshot sequence; published_version
 -- is the independently controlled public release pointer.
 alter table public.apps
-  add column if not exists published_version integer;
+  add column if not exists published_version integer;\nalter table public.apps add column if not exists pending_version integer;
 
 create table if not exists public.app_release_approvals (
   app_id uuid not null references public.apps(id) on delete cascade,
@@ -97,7 +97,7 @@ begin
   if not exists (select 1 from public.app_versions v where v.app_id = target_app_id and v.version = target_version) then
     raise exception 'Immutable version not found' using errcode = '22023';
   end if;
-  update public.apps set status = 'review', updated_at = now() where id = target_app_id;
+  update public.apps set status = case when status = 'draft' then 'review' else status end,\n    pending_version = target_version, updated_at = now() where id = target_app_id;
   insert into public.app_release_events(app_id, version, actor_id, event_type)
   values (target_app_id, target_version, actor, 'submitted');
 end;
@@ -180,7 +180,7 @@ begin
       and r.security_reviewed and r.privacy_reviewed and r.content_rights_confirmed
   ) then raise exception 'This version has not passed the release review attestations' using errcode = '42501'; end if;
   update public.apps set status = 'published', visibility = 'public',
-    published_version = target_version, updated_at = now()
+    published_version = target_version, pending_version = null, updated_at = now()
   where id = target_app_id;
   insert into public.app_release_events(app_id, version, actor_id, event_type)
   values (target_app_id, target_version, actor, 'published');
