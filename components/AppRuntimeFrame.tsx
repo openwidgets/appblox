@@ -257,6 +257,17 @@ export default function AppRuntimeFrame({ appId, version, html, runtimeOrigin }:
     };
   }, [appId, version, runtimeOrigin]);
 
+  useEffect(() => {
+    if (status !== "ready" || !portRef.current) return;
+    portRef.current.postMessage({
+      type: "APPBLOX_RENDER",
+      appId,
+      version,
+      nonce: nonceRef.current,
+      html
+    });
+  }, [html, status, appId, version]);
+
   async function approveRequest() {
     const request = pendingRef.current;
     if (!request || busy) return;

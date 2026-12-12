@@ -87,7 +87,7 @@ export default function CreatorWorkspace({
         {apps.length ? apps.map((app) => (
           <article className="app-row" key={app.id}>
             <div><strong>{app.name}</strong><p>{app.description || "No description yet"} · /{app.slug}</p></div>
-            <div className="app-meta"><span>{app.status}</span><span>v{app.version}</span></div>
+            <div className="app-meta"><span>{app.status}</span><span>v{app.version}</span><a href={`/studio/apps/${app.id}`}>Open editor →</a></div>
           </article>
         )) : <p className="empty-state">Your workspace is ready for its first app.</p>}
       </div>
