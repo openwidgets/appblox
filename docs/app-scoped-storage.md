@@ -6,6 +6,7 @@
 
 All endpoints require a signed-in AppBlox user session and a public, published app. Each operation is scoped to the authenticated user and app ID. Creator tenant ID is resolved server-side from the app row; it is never accepted from the caller.
 
+- `GET /api/apps/{appId}/storage/consent` — list the signed-in user's active storage grants for this app so the user can review and revoke them.
 - `POST /api/apps/{appId}/storage/consent` — explicitly grant `read`, `write`, or both for the fixed `app_storage` purpose. Expiry is limited to 365 days; the runtime prompt currently requests 30 days.
 - `DELETE /api/apps/{appId}/storage/consent?grantId={uuid}` — revoke only the signed-in user's matching storage grant.
 - `GET /api/apps/{appId}/storage?key={recordKey}` — read one record. The endpoint also supports a user-authenticated list request, limited to 100 records.
@@ -51,7 +52,7 @@ For `put`, send `key`, `ciphertext`, `nonce`, `algorithm: "AES-256-GCM"`, and `k
 
 The runtime host validates the exact nested frame source, opaque origin, operation schema, request ID, key format, and message size. It forwards only the allowlisted operation over the one-time private `MessageChannel` bound to app ID, version, and nonce. It never forwards the platform session token or cookies.
 
-The platform component presents a user consent prompt when an action is not yet granted. Approval creates a 30-day app-scoped grant through the authenticated same-origin API. Only then does the platform call the storage API and return the result over the private channel. The user can revoke the grants created in the current app session from the runtime UI. The database checks the grant again on every read/write/delete; hiding the UI or client state is not relied on for authorization.
+The platform component presents a user consent prompt when an action is not yet granted. Approval creates a 30-day app-scoped grant through the authenticated same-origin API. Only then does the platform call the storage API and return the result over the private channel. The platform reloads active grants for the signed-in user when the app frame opens, so the user can revoke previously created grants from the runtime UI as well as grants created in the current session. The database checks the grant again on every read/write/delete; hiding the UI or client state is not relied on for authorization.
 
 ## Envelope contract and cryptographic limitations
 
