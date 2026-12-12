@@ -121,6 +121,27 @@ export default function CreatorAppEditor({ appId, appName, runtimeOrigin }: Prop
     } finally { setReleaseBusy(false); }
   }
 
+
+  async function rejectRelease() {
+    if (reviewNotes.trim().length < 8) {
+      setReleaseNotice("Add at least 8 characters of review feedback before rejecting.");
+      return;
+    }
+    setReleaseBusy(true); setReleaseNotice("Rejecting pending release…");
+    try {
+      const response = await fetch(`/api/creator/apps/${encodeURIComponent(appId)}/release/reject`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ notes: reviewNotes }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "Could not reject release.");
+      setReleaseNotice("Release rejected. The creator can submit a revised immutable version.");
+      const refreshed = await fetch(`/api/creator/apps/${encodeURIComponent(appId)}/draft`, { cache: "no-store" }).then((res) => res.json());
+      setReleases(refreshed.releases ?? []);
+    } catch (error) {
+      setReleaseNotice(error instanceof Error ? error.message : "Could not reject release.");
+    } finally { setReleaseBusy(false); }
+  }
+
   async function rollbackRelease() {
     if (!rollbackVersion || !rollbackReason.trim()) return;
     setReleaseBusy(true); setReleaseNotice("Rolling back published version…");
@@ -246,7 +267,10 @@ export default function CreatorAppEditor({ appId, appName, runtimeOrigin }: Prop
             <button type="button" onClick={() => void submitForReview()} disabled={!loaded || busy || releaseBusy || versions.length === 0}>Submit latest version for review</button>
             <label style={{ display: "block", fontSize: 12, margin: "12px 0 6px" }}>Reviewer notes (optional)</label>
             <textarea value={reviewNotes} onChange={(event) => setReviewNotes(event.target.value)} maxLength={2000} rows={2} style={{ width: "100%", padding: 10, borderRadius: 8, background: "#100e19", color: "#f1edff", border: "1px solid #39334f" }} />
-            <button type="button" onClick={() => void publishReviewedRelease()} disabled={releaseBusy || !runtimeOrigin}>Approve and publish pending release</button>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+              <button type="button" onClick={() => void publishReviewedRelease()} disabled={releaseBusy || !runtimeOrigin}>Approve and publish pending release</button>
+              <button type="button" onClick={() => void rejectRelease()} disabled={releaseBusy || reviewNotes.trim().length < 8}>Reject with feedback</button>
+            </div>
             {versions.length > 1 ? (
               <>
                 <label style={{ display: "block", fontSize: 12, margin: "14px 0 6px" }}>Rollback target version</label>
