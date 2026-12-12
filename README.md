@@ -73,3 +73,8 @@ Never commit secrets, production data, private keys, service-role credentials, o
 ## Contributing
 
 Changes affecting identity, permissions, encryption, data processing, AI routing, payments, moderation, or compliance require an architecture decision record, tests, and security/privacy review. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+
+## App runtime
+
+Published app launch is gated behind a separately hosted runtime. See [the runtime deployment and bridge contract](docs/runtime/published-app-runtime.md) before configuring `APPBLOX_RUNTIME_ORIGIN`. Creator code is not executed on the AppBlox origin.
