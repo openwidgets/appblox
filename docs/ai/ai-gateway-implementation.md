@@ -5,7 +5,7 @@ This first server-side slice is intentionally narrow.
 ## Request flow
 1. Authenticate with the AppBlox Supabase session.
 2. Validate the app, explicit payer source, external-processing consent, classification and bounded messages.
-3. Require creator owner/admin/developer membership for the app. End-user app installation/entitlement authorization is not implemented yet.
+3. Authorize either creator owner/admin/developer access or an active installation of the exact public, published app. Require creator-enabled AI policy and enforce its per-user request/output limits.
 4. Reject sensitive-classification requests. Best-effort washing redacts common email, phone, PAN-like, Aadhaar-like and credential patterns.
 5. Reserve per-user/per-app daily allowance in PostgreSQL before provider dispatch.
 6. Resolve one server-configured provider/model and its server-only AppBlox credential.
@@ -26,12 +26,11 @@ The request must explicitly specify `payerSource`. Only `appblox` is enabled in 
 The current washing function is a best-effort regex pass, not anonymisation, a complete DLP engine, or a guarantee against sensitive data leakage. Requests marked sensitive are blocked. Personal classification is currently allowed only after explicit external-processing consent and still receives the baseline regex pass; this is not a substitute for the full Adaptive Data Washing Gateway. The response reports aggregate redaction counts, never matched source values.
 
 ## Quotas and metering
-The database function reserves a maximum output-token allowance and input-character budget atomically, per user and app, with daily limits of 30 requests, 30,000 reserved output tokens and 300,000 input characters. This is a protective initial cap, not monetary billing or a complete plan entitlement system. Provider-reported token counts are recorded without prompts or completions.
+The database function rechecks creator membership or active installation, published/public status for end users, and creator-enabled AI policy while reserving usage atomically. The creator policy defaults to 10 requests per user/day (configurable 1–100) and 1,024 max output tokens (configurable up to 2,048); additional hard caps remain 30,000 reserved output tokens and 300,000 input characters per user/app/day. This is protective metering, not monetary billing. Provider-reported token counts are recorded without prompts or completions.
 
 ## Not implemented
 - User/creator BYOK credential onboarding, encrypted storage, rotation and revocation.
-- End-user app installation and entitlement authorization.
 - Full Data Washing Gateway, data-classification inference, prompt/response policy inspection and streaming.
-- AI budgets in currency, creator allowances, paid app entitlements and refunds.
+- AI budgets in currency, creator-funded allowances, paid app entitlements and refunds.
 - Model routing/fallback, embeddings, RAG, reranking, tool calls, agents and multimodal handling.
 - Distributed rate limits, abuse detection, provider retention controls and independent security review.
