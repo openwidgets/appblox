@@ -54,7 +54,7 @@ export default function CreatorPublicationPanel({ appId }: { appId: string }) {
   }
 
   const approvedVersions = new Set((state?.approvals ?? []).map((item) => item.version));
-  const isReview = state?.app.pending_version !== null && state?.app.pending_version !== undefined;
+  const isReview = state?.app.pending_version !== null && state?.app.pending_version !== undefined;\n  const selectedVersionExists = !!state?.versions.some((item) => item.version === Number(version));
   return (
     <section style={{ margin: "20px 0", padding: 20, border: "1px solid #39334f", borderRadius: 14, background: "#151220" }}>
       <p className="eyebrow">RELEASE CONTROL</p>
@@ -67,8 +67,8 @@ export default function CreatorPublicationPanel({ appId }: { appId: string }) {
           {state.versions.map((item) => <option key={item.version} value={item.version}>v{item.version} · {new Date(item.created_at).toLocaleString()}{approvedVersions.has(item.version) ? " · reviewed" : ""}</option>)}
         </select>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button type="button" disabled={busy || !state.canPublish || !version} onClick={() => void act("submit")}>Submit / replace pending candidate</button>
-          {isReview ? <button type="button" disabled={busy || !state.canPublish || !version || Number(version) !== state.app.pending_version || !approvedVersions.has(Number(version))} onClick={() => void act("publish")}>Publish reviewed version</button> : null}
+          <button type="button" disabled={busy || !state.canPublish || !selectedVersionExists} onClick={() => void act("submit")}>Submit / replace pending candidate</button>
+          {isReview ? <button type="button" disabled={busy || !state.canPublish || !selectedVersionExists || Number(version) !== state.app.pending_version || !approvedVersions.has(Number(version))} onClick={() => void act("publish")}>Publish reviewed version</button> : null}
         </div>
         {isReview ? <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid #39334f" }}>
           <h3>Creator release review attestation</h3>
@@ -82,7 +82,7 @@ export default function CreatorPublicationPanel({ appId }: { appId: string }) {
         </div> : null}
         {state.app.status === "published" ? <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid #39334f" }}>
           <h3>Rollback</h3><p style={{ fontSize: 13, color: "#bdb6d5" }}>Rollback switches the public pointer to a previously reviewed immutable version. It does not edit or delete snapshots.</p>
-          <button type="button" disabled={busy || !state.canPublish || !version || !approvedVersions.has(Number(version)) || Number(version) === state.app.published_version} onClick={() => void act("rollback")}>Roll back to selected reviewed version</button>
+          <button type="button" disabled={busy || !state.canPublish || !selectedVersionExists || !approvedVersions.has(Number(version)) || Number(version) === state.app.published_version} onClick={() => void act("rollback")}>Roll back to selected reviewed version</button>
         </div> : null}
         <h3 style={{ marginTop: 20 }}>Release history</h3>
         <ol>{state.events.map((event, index) => <li key={index}>v{event.version} · {event.event_type} · {new Date(event.created_at).toLocaleString()}</li>)}</ol>
