@@ -13,6 +13,8 @@
     status.textContent = "Invalid runtime configuration."; return;
   }
   let parentPort = null, sessionNonce = "", childPort = null;
+  const pendingStorageRequests = new Set();
+  const bridgeRequestTimes = [];
 
   function childBootstrap() {
     let port = null, session = null, seq = 0;
@@ -85,11 +87,22 @@
             typeof data.requestId !== "string" || !/^[A-Za-z0-9_-]{8,80}$/.test(data.requestId) ||
             !["get", "put", "delete"].includes(data.operation) ||
             typeof data.key !== "string" || !/^[A-Za-z0-9._:-]{1,128}$/.test(data.key)) return;
+        const reject = (message) => childPort.postMessage({
+          type: "APPBLOX_STORAGE_RESULT", appId, version, nonce: sessionNonce,
+          requestId: data.requestId, ok: false, error: message
+        });
+        if (pendingStorageRequests.has(data.requestId)) { reject("Duplicate storage request ID."); return; }
+        if (pendingStorageRequests.size >= 8) { reject("Too many storage requests are in progress."); return; }
+        const now = Date.now();
+        while (bridgeRequestTimes.length && bridgeRequestTimes[0] < now - 60000) bridgeRequestTimes.shift();
+        if (bridgeRequestTimes.length >= 60) { reject("Storage request rate limit reached."); return; }
         if (data.operation === "put" &&
             (typeof data.ciphertext !== "string" || data.ciphertext.length < 1 || data.ciphertext.length > 90000 ||
              typeof data.nonceValue !== "string" || data.nonceValue.length < 1 || data.nonceValue.length > 128 ||
              data.algorithm !== "AES-256-GCM" || typeof data.keyVersion !== "string" ||
              data.keyVersion.length < 1 || data.keyVersion.length > 64)) return;
+        bridgeRequestTimes.push(now);
+        pendingStorageRequests.add(data.requestId);
         parentPort.postMessage(data);
       };
       childPort.start();
@@ -112,7 +125,11 @@
     parentPort.onmessage = ({ data: message }) => {
       if (!validEnvelope(message)) { rejectSession("A stale or invalid bridge message was rejected."); return; }
       if (message.type === "APPBLOX_RENDER") render(message.html);
-      else if (message.type === "APPBLOX_STORAGE_RESULT") { if (childPort) childPort.postMessage(message); }
+      else if (message.type === "APPBLOX_STORAGE_RESULT") {
+        if (typeof message.requestId !== "string" || !pendingStorageRequests.has(message.requestId)) return;
+        pendingStorageRequests.delete(message.requestId);
+        if (childPort) childPort.postMessage(message);
+      }
       else rejectSession("An unexpected bridge message was rejected.");
     };
     parentPort.start();
