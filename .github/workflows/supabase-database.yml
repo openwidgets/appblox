@@ -3,7 +3,9 @@ name: Supabase database tests
 on:
   pull_request:
   push:
-    branches: [main]
+    branches:
+      - main
+      - "feat/**"
 
 permissions:
   contents: read
