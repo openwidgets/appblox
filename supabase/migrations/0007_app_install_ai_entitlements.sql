@@ -123,7 +123,7 @@ returns uuid language plpgsql security definer
 set search_path = pg_catalog, public, pg_temp
 as $$
 declare actor uuid := auth.uid(); tenant uuid; app_status text; app_visibility text;
-  is_creator boolean; policy public.app_ai_policies%rowtype;
+  is_creator boolean; ai_policy public.app_ai_policies%rowtype;
   reservation_id uuid; daily_calls integer; daily_output integer; daily_chars integer;
 begin
   if actor is null then raise exception 'Authentication required' using errcode = '28000'; end if;
@@ -143,9 +143,9 @@ begin
           and i.user_id = actor and i.tenant_id = tenant and i.revoked_at is null)
     then raise exception 'Active app installation required' using errcode = '42501'; end if;
   end if;
-  select * into policy from public.app_ai_policies p where p.app_id = target_app_id and p.tenant_id = tenant;
-  if not found or not policy.enabled then raise exception 'AI is not enabled for this app' using errcode = '42501'; end if;
-  if target_output_tokens > policy.max_output_tokens then
+  select * into ai_policy from public.app_ai_policies p where p.app_id = target_app_id and p.tenant_id = tenant;
+  if not found or not ai_policy.enabled then raise exception 'AI is not enabled for this app' using errcode = '42501'; end if;
+  if target_output_tokens > ai_policy.max_output_tokens then
     raise exception 'Requested output exceeds app AI policy' using errcode = '22023';
   end if;
   perform pg_advisory_xact_lock(hashtextextended(actor::text || ':' || target_app_id::text || ':' || current_date::text, 0));
@@ -178,7 +178,7 @@ create or replace function public.record_ai_privacy_decision(
 returns uuid language plpgsql security definer
 set search_path = pg_catalog, public, pg_temp
 as $$
-declare tenant uuid; app_status text; app_visibility text; is_creator boolean; policy_enabled boolean;
+declare tenant uuid; app_status text; app_visibility text; is_creator boolean; policy_enabled boolean := false;
   audit_id uuid;
 begin
   if coalesce(auth.role(), '') <> 'service_role' then
