@@ -1,5 +1,3 @@
-"use server";
-
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const APP_STORAGE_ALGORITHM = "AES-256-GCM";
