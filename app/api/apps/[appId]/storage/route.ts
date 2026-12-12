@@ -8,6 +8,7 @@ import {
   isValidRecordKey,
   isValidUuid,
   sameOriginMutation,
+  readJsonLimited,
 } from "@/lib/apps/storage";
 
 export const runtime = "nodejs";
@@ -55,11 +56,9 @@ export async function PUT(request: Request, context: RouteContext) {
   const { supabase, user } = await getAuthenticatedUser();
   if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
 
-  const rawBody = await request.text();
-  if (new TextEncoder().encode(rawBody).byteLength > 100_000) return NextResponse.json({ error: "Request body is too large." }, { status: 413 });
-  let body: unknown = null;
-  try { body = JSON.parse(rawBody); } catch { body = null; }
-  const parsed = putSchema.safeParse(body);
+  const body = await readJsonLimited(request, 100_000);
+  if (!body.ok) return NextResponse.json({ error: body.status === 413 ? "Request body is too large." : "Invalid JSON body." }, { status: body.status });
+  const parsed = putSchema.safeParse(body.value);
   if (!parsed.success || parsed.data.algorithm !== APP_STORAGE_ALGORITHM) {
     return NextResponse.json({ error: "Provide a valid encrypted storage envelope." }, { status: 400 });
   }
