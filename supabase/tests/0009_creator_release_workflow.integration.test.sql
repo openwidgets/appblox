@@ -1,5 +1,5 @@
 begin;
-select plan(12);
+select plan(13);
 
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at)
 values
@@ -27,6 +27,15 @@ values
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '12000000-0000-4000-8000-000000000001', true);
 select set_config('request.jwt.claim.role', 'authenticated', true);
+
+select throws_ok(
+  $q$ insert into public.apps(id, tenant_id, name, slug, visibility, status, version)
+      values ('32000000-0000-4000-8000-000000000009',
+        '22000000-0000-4000-8000-000000000001', 'Bypass attempt',
+        'bypass-attempt', 'public', 'published', 1) $q$,
+  '42501', 'Apps must be created as private drafts',
+  'browser clients cannot create an already-published app'
+);
 
 select lives_ok(
   $q$ select public.submit_app_release('32000000-0000-4000-8000-000000000001', 1) $q$,
