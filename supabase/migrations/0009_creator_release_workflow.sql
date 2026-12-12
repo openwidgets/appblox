@@ -66,7 +66,7 @@ using (exists (
 
 create or replace function public.prevent_release_history_mutation()
 returns trigger language plpgsql
-set search_path = pg_catalog, public, pg_temp
+set search_path = pg_catalog, public, extensions, pg_temp
 as $$
 begin
   raise exception 'Release history is append-only' using errcode = '55000';
@@ -85,7 +85,7 @@ for each row execute function public.prevent_release_history_mutation();
 
 create or replace function public.guard_app_release_pointer()
 returns trigger language plpgsql
-set search_path = pg_catalog, public, pg_temp
+set search_path = pg_catalog, public, extensions, pg_temp
 as $$
 begin
   if new.status is distinct from old.status
@@ -113,7 +113,7 @@ create or replace function public.save_creator_app_version(
   target_app_id uuid, source_html text, source_css text, source_js text
 )
 returns integer language plpgsql security definer
-set search_path = pg_catalog, public, pg_temp
+set search_path = pg_catalog, public, extensions, pg_temp
 as $$
 declare actor uuid := auth.uid(); target_tenant uuid; next_version integer;
 begin
@@ -142,7 +142,7 @@ grant execute on function public.save_creator_app_version(uuid,text,text,text) t
 
 create or replace function public.request_app_release_review(target_app_id uuid)
 returns uuid language plpgsql security definer
-set search_path = pg_catalog, public, pg_temp
+set search_path = pg_catalog, public, extensions, pg_temp
 as $$
 declare actor uuid := auth.uid(); target_tenant uuid; target_version integer;
   source_html text; source_css text; source_js text; artifact_digest text; review_id uuid;
@@ -174,7 +174,7 @@ $$;
 
 create or replace function public.publish_reviewed_app_release(target_app_id uuid, reviewer_notes text default '')
 returns integer language plpgsql security definer
-set search_path = pg_catalog, public, pg_temp
+set search_path = pg_catalog, public, extensions, pg_temp
 as $$
 declare actor uuid := auth.uid(); target_tenant uuid; review public.app_release_reviews%rowtype;
   current_status text; artifact_digest text;
@@ -215,7 +215,7 @@ $$;
 
 create or replace function public.reject_app_release_review(target_app_id uuid, reviewer_notes text)
 returns boolean language plpgsql security definer
-set search_path = pg_catalog, public, pg_temp
+set search_path = pg_catalog, public, extensions, pg_temp
 as $$
 declare actor uuid := auth.uid(); target_tenant uuid; review public.app_release_reviews%rowtype;
 begin
@@ -240,7 +240,7 @@ $$;
 
 create or replace function public.rollback_app_release(target_app_id uuid, target_version integer, rollback_reason text)
 returns integer language plpgsql security definer
-set search_path = pg_catalog, public, pg_temp
+set search_path = pg_catalog, public, extensions, pg_temp
 as $$
 declare actor uuid := auth.uid(); target_tenant uuid; current_version integer;
   target_digest text; source_html text; source_css text; source_js text;
