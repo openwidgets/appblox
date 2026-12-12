@@ -40,15 +40,16 @@ export async function GET(_request: Request, context: Context) {
     return NextResponse.json({ error: "This app is not currently editable." }, { status: 409 });
   }
 
-  const [{ data: draft }, { data: versions }, { data: releases }] = await Promise.all([
+  const [{ data: draft }, { data: versions }, { data: releases }, { data: currentBuild }] = await Promise.all([
     supabase.from("app_drafts").select("html, css, js, updated_at").eq("app_id", appId).maybeSingle(),
     supabase.from("app_versions").select("version, created_at").eq("app_id", appId).order("version", { ascending: false }).limit(20),
     supabase.from("app_release_events").select("version, event_type, created_at, actor_id").eq("app_id", appId).order("created_at", { ascending: false }).limit(20),
+    supabase.from("app_versions").select("html, css, js").eq("app_id", appId).eq("version", app.version).maybeSingle(),
   ]);
 
   return NextResponse.json({
     app,
-    draft: draft ?? { html: "<main><h1>Your app starts here</h1><p>Edit this HTML to begin.</p></main>", css: "body { font-family: system-ui; padding: 2rem; }", js: "" },
+    draft: draft ?? currentBuild ?? { html: "<main><h1>Your app starts here</h1><p>Edit this HTML to begin.</p></main>", css: "body { font-family: system-ui; padding: 2rem; }", js: "" },
     versions: versions ?? [],
     releases: releases ?? [],
   }, { headers: { "Cache-Control": "no-store" } });
