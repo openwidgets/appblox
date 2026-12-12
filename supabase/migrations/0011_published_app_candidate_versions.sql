@@ -31,7 +31,7 @@ begin
   from public.apps a
   where a.id = target_app_id
     and (
-      (a.status = 'draft' and a.visibility = 'private')
+      ((a.status in ('draft','review')) and a.visibility = 'private')
       or (a.status = 'published' and a.visibility = 'public')
     )
   for update;
