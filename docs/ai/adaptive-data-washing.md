@@ -18,5 +18,10 @@ This is a conservative deterministic first policy engine, not complete DLP, sema
 
 Provider processing and retention remain subject to provider terms. External-processing consent remains mandatory. Do not describe this as GDPR/DPDP certification or production-ready protection. Independent privacy/security review, adversarial tests, processor terms, retention controls, and legal review remain release gates.
 
+## Automated tests
+Run `npm test` for the Node test suite. It covers declared-sensitive blocking, supported card/government-ID/health/financial indicators, contact and credential redaction, input immutability, ordinary general prompts, and a non-Luhn number false-positive check. The CI workflow runs this suite before typecheck and build.
+
+These are unit tests of the deterministic policy function, not end-to-end provider, database, migration, RLS, or audit-trigger tests. Encoded/obfuscated payloads, attachments, images, semantic inference, and broad adversarial bypass coverage remain unimplemented.
+
 ## Validation required
-Apply migrations `0005` and `0006` in order, run typecheck/build, test detector coverage and bypass attempts, verify audit-table access and fail-closed behavior, and inspect provider-bound payloads in a controlled test environment. These checks have not been run by this change.
+Apply migrations `0005` and `0006` in order, run `npm test`, typecheck/build, verify audit-table access and fail-closed behavior against a real Supabase test project, and inspect provider-bound payloads in a controlled environment. The test suite and CI changes are authored but have not been executed in this environment.
