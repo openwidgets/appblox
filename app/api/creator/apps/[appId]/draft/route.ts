@@ -37,7 +37,7 @@ export async function GET(_request: Request, context: Context) {
     .eq("id", appId).maybeSingle();
   if (appError || !app) return NextResponse.json({ error: "App not found or access denied." }, { status: 404 });
   if (!(((app.status === "draft" || app.status === "review") && app.visibility === "private") || (app.status === "published" && app.visibility === "public"))) {
-    return NextResponse.json({ error: "Only private drafts can be edited here." }, { status: 409 });
+    return NextResponse.json({ error: "Only creator-owned drafts and published app candidates can be edited here." }, { status: 409 });
   }
 
   const [{ data: draft }, { data: versions }] = await Promise.all([
@@ -65,7 +65,7 @@ export async function PUT(request: Request, context: Context) {
 
   const { data: app } = await supabase.from("apps")
     .select("id, tenant_id, status, visibility").eq("id", appId).maybeSingle();
-  if (!app || !((app.status === "draft" && app.visibility === "private") || (app.status === "published" && app.visibility === "public"))) {
+  if (!app || !(((app.status === "draft" || app.status === "review") && app.visibility === "private") || (app.status === "published" && app.visibility === "public"))) {
     return NextResponse.json({ error: "Private draft not found or access denied." }, { status: 404 });
   }
 
