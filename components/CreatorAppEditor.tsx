@@ -118,7 +118,7 @@ export default function CreatorAppEditor({ appId, appName, runtimeOrigin }: Prop
     if (!aiResult) return;
     setDraft((current) => ({
       ...current,
-      [aiResultTab]: `${current[aiResultTab]}${current[aiResultTab].endsWith("\\n") || !current[aiResultTab] ? "" : "\\n"}\\n${aiResult}`,
+      [aiResultTab]: `${current[aiResultTab]}${current[aiResultTab].endsWith("\n") || !current[aiResultTab] ? "" : "\n"}\n${aiResult}`,
     }));
     setRevision((value) => value + 1);
     setAiNotice(`AI result inserted into ${aiResultTab.toUpperCase()}. Review the preview and save when ready.`);
