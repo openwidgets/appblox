@@ -91,7 +91,7 @@ with check (
 revoke all on public.app_drafts from anon, authenticated;
 revoke all on public.app_versions from anon, authenticated;
 grant select, insert, update on public.app_drafts to authenticated;
-grant select, insert on public.app_versions to authenticated;
+grant select on public.app_versions to authenticated;
 
 create or replace function public.save_creator_app_version(
   target_app_id uuid,
@@ -101,7 +101,7 @@ create or replace function public.save_creator_app_version(
 )
 returns integer
 language plpgsql
-security invoker
+security definer
 set search_path = pg_catalog, public, pg_temp
 as $$
 declare
