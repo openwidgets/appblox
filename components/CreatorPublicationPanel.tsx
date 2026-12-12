@@ -54,7 +54,8 @@ export default function CreatorPublicationPanel({ appId }: { appId: string }) {
   }
 
   const approvedVersions = new Set((state?.approvals ?? []).map((item) => item.version));
-  const isReview = state?.app.pending_version !== null && state?.app.pending_version !== undefined;\n  const selectedVersionExists = !!state?.versions.some((item) => item.version === Number(version));
+  const isReview = state?.app.pending_version !== null && state?.app.pending_version !== undefined;
+  const selectedVersionExists = !!state?.versions.some((item) => item.version === Number(version));
   return (
     <section style={{ margin: "20px 0", padding: 20, border: "1px solid #39334f", borderRadius: 14, background: "#151220" }}>
       <p className="eyebrow">RELEASE CONTROL</p>
