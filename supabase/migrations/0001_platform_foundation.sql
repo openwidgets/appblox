@@ -121,7 +121,7 @@ create policy "tenant_select_member" on public.creator_tenants for select using 
 
 create policy "apps_public_or_member_read" on public.apps for select using (
   (visibility = 'public' and status = 'published')
-  or exists (select 1 from public.tenant_members m where m.tenant_id = tenant_id and m.user_id = auth.uid())
+  or exists (select 1 from public.tenant_members m where m.tenant_id = apps.tenant_id and m.user_id = auth.uid())
 );
 
 -- App writes, consent administration, vault access, credential metadata and audit writes
