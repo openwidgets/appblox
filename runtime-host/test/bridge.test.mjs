@@ -19,6 +19,7 @@ test("creator code runs only in a nested opaque-origin sandbox", () => {
   assert.match(source, /event\.origin !== "null"/);
   assert.match(source, /connect-src 'none'/);
   assert.match(source, /frame-src 'none'/);
+  assert.match(source, /navigate-to 'none'/);
 });
 
 test("the only wildcard postMessage is the one-time opaque-origin port transfer", () => {
