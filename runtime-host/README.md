@@ -2,8 +2,9 @@
 
 A separate-origin Node.js service. It never evaluates creator source in its
 own document. Each build runs in a nested iframe with an opaque origin
-(sandbox allows scripts only), a restrictive CSP, no network connections,
-forms, nested frames, or inherited AppBlox cookies and storage.
+(sandbox allows scripts only), a restrictive CSP that blocks fetch/XHR/WebSocket and external subresources,
+forms, nested frames, and inherited AppBlox cookies and storage. A
+navigate-to directive is defense in depth; browser support varies.
 
 ## Deploy
 
@@ -49,9 +50,9 @@ The root npm test suite also runs these runtime-host unit tests.
 
 ## Limits and release checks
 
-This host is a security boundary, not a certification. CSP enforcement can
-vary across browsers. This implementation does not provide independent
-server-side egress filtering, immutable artifact signing, malware review, or
+This host is a security boundary, not a certification. CSP enforcement and navigate-to support vary across browsers. CSP does not
+reliably prevent every form of top-level or self-navigation egress in every
+browser. This implementation does not provide independent server-side egress filtering, immutable artifact signing, malware review, or
 creator publishing/review/rollback. The AppBlox parent supplies the published
 HTML document; the host does not independently verify an artifact digest.
 
