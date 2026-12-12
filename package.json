@@ -10,7 +10,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "tsc --target ES2022 --module commonjs --moduleResolution node --strict --esModuleInterop --skipLibCheck --types node --outDir .test-build lib/ai/data-washing.ts tests/ai/data-washing.test.ts && node --test .test-build/tests/ai/data-washing.test.js && tsc --target ES2022 --module commonjs --moduleResolution node --strict --esModuleInterop --skipLibCheck --types node --outDir .test-build lib/ai/data-washing.ts lib/ai/execute-gateway.ts lib/ai/providers.ts tests/ai/gateway-execution.test.ts && node --test .test-build/tests/ai/gateway-execution.test.js"
+    "test": "tsc --target ES2022 --module commonjs --moduleResolution node --strict --esModuleInterop --skipLibCheck --types node --outDir .test-build lib/ai/data-washing.ts tests/ai/data-washing.test.ts && node --test .test-build/tests/ai/data-washing.test.js && tsc --target ES2022 --module commonjs --moduleResolution node --strict --esModuleInterop --skipLibCheck --types node --outDir .test-build lib/ai/data-washing.ts lib/ai/execute-gateway.ts lib/ai/providers.ts tests/ai/gateway-execution.test.ts && node --test .test-build/tests/ai/gateway-execution.test.js && tsc --target ES2022 --module commonjs --moduleResolution node --strict --esModuleInterop --skipLibCheck --types node --outDir .test-build lib/ai/app-entitlement.ts tests/ai/app-entitlement.test.ts && node --test .test-build/tests/ai/app-entitlement.test.js"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",
