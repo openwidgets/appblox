@@ -182,7 +182,10 @@ begin
   if actor is null then raise exception 'Authentication required' using errcode = '28000'; end if;
   select a.tenant_id, a.status into target_tenant, current_status
     from public.apps a where a.id = target_app_id for update;
-  if target_tenant is null or not exists (
+  if target_tenant is null or current_status not in ('draft','published') then
+    raise exception 'App is not eligible for publication' using errcode = '42501';
+  end if;
+  if not exists (
     select 1 from public.tenant_members m where m.tenant_id = target_tenant
       and m.user_id = actor and m.role in ('owner','admin')
   ) then raise exception 'App owner or admin review access required' using errcode = '42501'; end if;
