@@ -5,6 +5,10 @@ alter table public.apps
   add column if not exists published_version integer;
 alter table public.apps add column if not exists pending_version integer;
 
+-- Fail closed for any legacy app marked published without a reviewed release pointer.
+update public.apps set status = 'review', visibility = 'private', updated_at = now()
+where status = 'published' and published_version is null;
+
 create table if not exists public.app_release_approvals (
   app_id uuid not null references public.apps(id) on delete cascade,
   version integer not null,
