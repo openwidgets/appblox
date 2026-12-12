@@ -10,6 +10,8 @@ import {
   sameOriginMutation,
 } from "@/lib/apps/storage";
 
+export const runtime = "nodejs";
+
 type RouteContext = { params: Promise<{ appId: string }> };
 
 const putSchema = z.object({
@@ -23,7 +25,7 @@ const putSchema = z.object({
 function dbError(error: { code?: string; message?: string } | null, fallback: string) {
   if (error?.code === "42501") return NextResponse.json({ error: "Explicit app storage permission is required." }, { status: 403 });
   if (error?.code === "P0002") return NextResponse.json({ error: "Published app not found." }, { status: 404 });
-  return NextResponse.json({ error: fallback }, { status: 400 });
+  return NextResponse.json({ error: fallback }, { status: 500 });
 }
 
 export async function GET(request: Request, context: RouteContext) {
@@ -53,7 +55,11 @@ export async function PUT(request: Request, context: RouteContext) {
   const { supabase, user } = await getAuthenticatedUser();
   if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
 
-  const parsed = putSchema.safeParse(await request.json().catch(() => null));
+  const rawBody = await request.text();
+  if (new TextEncoder().encode(rawBody).byteLength > 100_000) return NextResponse.json({ error: "Request body is too large." }, { status: 413 });
+  let body: unknown = null;
+  try { body = JSON.parse(rawBody); } catch { body = null; }
+  const parsed = putSchema.safeParse(body);
   if (!parsed.success || parsed.data.algorithm !== APP_STORAGE_ALGORITHM) {
     return NextResponse.json({ error: "Provide a valid encrypted storage envelope." }, { status: 400 });
   }
