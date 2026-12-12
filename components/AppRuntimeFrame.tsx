@@ -42,6 +42,7 @@ export default function AppRuntimeFrame({ appId, version, html, runtimeOrigin }:
     const nonce = makeNonce();
     const channel = new MessageChannel();
     let finished = false;
+    let initSent = false;
 
     const timeout = window.setTimeout(() => {
       if (!finished) {
@@ -81,7 +82,8 @@ export default function AppRuntimeFrame({ appId, version, html, runtimeOrigin }:
     channel.port1.start();
 
     const onLoad = () => {
-      if (finished || !frame.contentWindow) return;
+      if (finished || initSent || !frame.contentWindow) return;
+      initSent = true;
       frame.contentWindow.postMessage({
         type: "APPBLOX_RUNTIME_INIT",
         appId,
