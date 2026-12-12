@@ -82,6 +82,16 @@ async function executeStorageRequest(appId: string, request: StorageRequest) {
 
 export default function AppRuntimeFrame({ appId, version, html, runtimeOrigin }: Props) {
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const frameLoadedRef = useRef(false);
+  const bootstrapRef = useRef<(() => void) | null>(null);
+  const identityRef = useRef("");
+  const htmlRef = useRef(html);
+  htmlRef.current = html;
+  const identity = `${appId}:${version}:${runtimeOrigin}`;
+  if (identityRef.current !== identity) {
+    identityRef.current = identity;
+    frameLoadedRef.current = false;
+  }
   const portRef = useRef<MessagePort | null>(null);
   const nonceRef = useRef("");
   const grantedActionsRef = useRef<Set<StorageAction>>(new Set());
@@ -156,7 +166,7 @@ export default function AppRuntimeFrame({ appId, version, html, runtimeOrigin }:
         return;
       }
       if (data.type === "APPBLOX_RUNTIME_READY" && !finished) {
-        channel.port1.postMessage({ type: "APPBLOX_RENDER", appId, version, nonce, html });
+        channel.port1.postMessage({ type: "APPBLOX_RENDER", appId, version, nonce, html: htmlRef.current });
       } else if (data.type === "APPBLOX_RENDERED") {
         if (!finished) {
           finished = true;
@@ -210,19 +220,20 @@ export default function AppRuntimeFrame({ appId, version, html, runtimeOrigin }:
         type: "APPBLOX_RUNTIME_INIT", appId, version, nonce
       }, runtimeUrl.origin, [channel.port2]);
     };
-    frame.addEventListener("load", onLoad);
+    bootstrapRef.current = onLoad;
+    if (frameLoadedRef.current) onLoad();
 
     return () => {
       finished = true;
       window.clearTimeout(timeout);
-      frame.removeEventListener("load", onLoad);
+      bootstrapRef.current = null;
       portRef.current = null;
       channel.port1.close();
       channel.port2.close();
       pendingRef.current = null;
       grantedActionsRef.current.clear();
     };
-  }, [appId, version, html, runtimeOrigin]);
+  }, [appId, version, runtimeOrigin]);
 
   async function approveRequest() {
     const request = pendingRef.current;
@@ -312,6 +323,10 @@ export default function AppRuntimeFrame({ appId, version, html, runtimeOrigin }:
       {grantIds.length > 0 ? <button type="button" onClick={() => void revokeStorageAccess()} disabled={busy} style={{ margin: "8px 12px" }}>Revoke app storage access</button> : null}
       <iframe
         ref={frameRef}
+        onLoad={() => {
+          frameLoadedRef.current = true;
+          bootstrapRef.current?.();
+        }}
         title="AppBlox isolated app runtime"
         src={`${runtimeOrigin}/?appId=${encodeURIComponent(appId)}&version=${version}`}
         referrerPolicy="no-referrer"
