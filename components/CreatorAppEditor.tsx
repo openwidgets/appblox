@@ -128,9 +128,10 @@ export default function CreatorAppEditor({ appId, appName, runtimeOrigin }: Prop
   const editorValue = draft[tab];
   return (
     <section style={{ padding: "28px 0 48px" }}>
-      <p className="eyebrow">PRIVATE APP EDITOR</p>
+      <p className="eyebrow">CREATOR APP EDITOR</p>
       <h1 style={{ marginBottom: 8 }}>{appName}</h1>
-      <p className="intro">Changes remain private until a separate reviewed publishing flow is implemented.</p>
+      <p className="intro">Draft changes remain private until you explicitly submit an immutable version for release review.</p>
+      <p><a href={`/studio/apps/${encodeURIComponent(appId)}/releases`}>Manage releases and rollback →</a></p>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", margin: "20px 0" }}>
         <button type="button" onClick={() => void saveDraft()} disabled={!loaded || busy}>Save draft</button>
         <button type="button" onClick={() => void createVersion()} disabled={!loaded || busy}>Create version snapshot</button>
@@ -188,7 +189,7 @@ export default function CreatorAppEditor({ appId, appName, runtimeOrigin }: Prop
         <section style={{ minWidth: 0 }}>
           <h2 style={{ fontSize: 16, margin: "0 0 8px" }}>Live preview</h2>
           {runtimeOrigin ? (
-            <AppRuntimeFrame appId={appId} version={0} html={previewHtml} runtimeOrigin={runtimeOrigin} />
+            <AppRuntimeFrame appId={appId} version={1} html={previewHtml} runtimeOrigin={runtimeOrigin} />
           ) : (
             <div style={{ minHeight: 260, padding: 20, border: "1px dashed #554c70", borderRadius: 12, color: "#c7c0dc" }}>
               Preview is disabled until a separately hosted HTTPS runtime origin is configured. Source editing and private draft saving are available.

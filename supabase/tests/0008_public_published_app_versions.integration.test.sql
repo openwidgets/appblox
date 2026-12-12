@@ -18,12 +18,12 @@ insert into public.tenant_members (tenant_id, user_id, role)
 values ('21000000-0000-4000-8000-000000000001',
   '11000000-0000-4000-8000-000000000001', 'owner');
 
-insert into public.apps (id, tenant_id, name, slug, description, visibility, status, version)
+insert into public.apps (id, tenant_id, name, slug, description, visibility, status, version, published_version)
 values
   ('31000000-0000-4000-8000-000000000001', '21000000-0000-4000-8000-000000000001',
-   'Runtime public app', 'runtime-public-app', 'Current published version fixture', 'public', 'published', 2),
+   'Runtime public app', 'runtime-public-app', 'Current published version fixture', 'public', 'published', 2, 2),
   ('31000000-0000-4000-8000-000000000002', '21000000-0000-4000-8000-000000000001',
-   'Runtime private draft', 'runtime-private-draft', 'Private version fixture', 'private', 'draft', 1);
+   'Runtime private draft', 'runtime-private-draft', 'Private version fixture', 'private', 'draft', 1, null);
 
 insert into public.app_versions (id, app_id, tenant_id, version, html, css, js, created_by)
 values
