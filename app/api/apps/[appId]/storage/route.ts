@@ -26,6 +26,7 @@ const putSchema = z.object({
 function dbError(error: { code?: string; message?: string } | null, fallback: string) {
   if (error?.code === "42501") return NextResponse.json({ error: "Explicit app storage permission is required." }, { status: 403 });
   if (error?.code === "P0002") return NextResponse.json({ error: "Published app not found." }, { status: 404 });
+  if (error?.code === "54000") return NextResponse.json({ error: "App storage quota reached." }, { status: 413 });
   return NextResponse.json({ error: fallback }, { status: 500 });
 }
 
