@@ -58,7 +58,7 @@
     return data && typeof data === "object" && data.appId === appId && data.version === version && data.nonce === sessionNonce;
   }
   function withChildPolicy(documentHtml) {
-    const policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'none'";
+    const policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; navigate-to 'none'; frame-src 'none'; worker-src 'none'";
     const injected = '<meta http-equiv="Content-Security-Policy" content="' + policy + '"><script>' + childBridge + '</script>';
     return documentHtml.replace(/<head([^>]*)>/i, (match) => match + injected);
   }
