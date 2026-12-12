@@ -17,7 +17,8 @@ export default async function AppsPage() {
     supabase.from("app_installations").select("app_id")
       .eq("user_id", user.id).is("revoked_at", null),
   ]);
-  const installedIds = (installations ?? []).map((item) => item.app_id);\n  const publicApps = (apps ?? []).map((app) => ({ ...app, version: app.published_version ?? 0 }));
+  const installedIds = (installations ?? []).map((item) => item.app_id);
+  const publicApps = (apps ?? []).map((app) => ({ ...app, version: app.published_version ?? 0 }));
   return (
     <main className="shell catalogue-shell">
       <nav className="nav">
