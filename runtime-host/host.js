@@ -97,13 +97,16 @@
 
   function onBridgeMessage(event) {
     const data = event.data;
-    if (!data || data.nonce !== bridgeNonce || data.appId !== appId || data.version !== version ||
-        !safeSize(data, maxBridgeBytes)) {
-      fail("The runtime channel received an invalid or oversized message.");
+    if (!data || data.nonce !== bridgeNonce || data.appId !== appId || data.version !== version) {
+      fail("The runtime channel received an invalid or stale message.");
       return;
     }
 
     if (data.type === "APPBLOX_RENDER") {
+      if (!safeSize(data, maxHtmlBytes + 4096)) {
+        fail("The app payload is invalid or exceeds the runtime size limit.");
+        return;
+      }
       if (typeof data.html !== "string" || new TextEncoder().encode(data.html).byteLength > maxHtmlBytes) {
         fail("The app payload is invalid or exceeds the runtime size limit.");
         return;
@@ -114,6 +117,11 @@
       appFrame.hidden = false;
       status.hidden = true;
       bridgePort.postMessage({ type: "APPBLOX_RENDERED", appId, version, nonce: bridgeNonce });
+      return;
+    }
+
+    if (!safeSize(data, maxBridgeBytes)) {
+      fail("The runtime channel received an oversized message.");
       return;
     }
 
