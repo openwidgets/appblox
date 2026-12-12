@@ -79,7 +79,7 @@ export default function CreatorPublicationPanel({ appId }: { appId: string }) {
           <label style={{ display: "block", margin: "8px 0" }}><input type="checkbox" checked={rights} onChange={(event) => setRights(event.target.checked)} /> I have rights to all included code, media, and content.</label>
           <label htmlFor="release-note" style={{ display: "block", marginTop: 10 }}>Review note (optional)</label>
           <textarea id="release-note" value={note} onChange={(event) => setNote(event.target.value)} maxLength={2000} rows={2} style={{ width: "100%", margin: "6px 0 10px" }} />
-          <button type="button" disabled={busy || !security || !privacy || !rights || !version} onClick={() => void act("approve")}>Record review attestation</button>
+          <button type="button" disabled={busy || !security || !privacy || !rights || !selectedVersionExists || Number(version) !== state.app.pending_version} onClick={() => void act("approve")}>Record review attestation</button>
         </div> : null}
         {state.app.status === "published" ? <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid #39334f" }}>
           <h3>Rollback</h3><p style={{ fontSize: 13, color: "#bdb6d5" }}>Rollback switches the public pointer to a previously reviewed immutable version. It does not edit or delete snapshots.</p>
