@@ -38,3 +38,38 @@ export async function getAuthenticatedUser() {
   if (error || !user) return { supabase, user: null };
   return { supabase, user };
 }
+
+export async function readJsonLimited(request: Request, maxBytes: number): Promise<
+  { ok: true; value: unknown } | { ok: false; status: 400 | 413 }
+> {
+  const declaredLength = request.headers.get("content-length");
+  if (declaredLength && Number.isFinite(Number(declaredLength)) && Number(declaredLength) > maxBytes) {
+    return { ok: false, status: 413 };
+  }
+  if (!request.body) return { ok: false, status: 400 };
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return { ok: false, status: 413 };
+      }
+      chunks.push(value);
+    }
+    const merged = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return { ok: true, value: JSON.parse(new TextDecoder().decode(merged)) as unknown };
+  } catch {
+    return { ok: false, status: 400 };
+  }
+}
