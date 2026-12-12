@@ -197,12 +197,19 @@ begin
      or coalesce(target_transformations, '{}'::text[]) <@ array[
        'email_redaction','phone_redaction','credential_redaction','government_id_redaction','no_pattern_match'
      ]::text[] is not true
-     or target_redaction_counts is null or jsonb_typeof(target_redaction_counts) <> 'object'
-     or jsonb_object_length(target_redaction_counts) <> 5
+     or target_redaction_counts is null
+     or jsonb_typeof(target_redaction_counts) <> 'object'
+     or not (target_redaction_counts ?& array['email','phone','credential','governmentId','paymentCard']::text[])
      or (target_redaction_counts - array['email','phone','credential','governmentId','paymentCard']::text[]) <> '{}'::jsonb
-     or exists (select 1 from jsonb_each(target_redaction_counts) e
-       where jsonb_typeof(e.value) <> 'number' or (e.value #>> '{}')::numeric < 0
-         or (e.value #>> '{}')::numeric <> trunc((e.value #>> '{}')::numeric))
+     or exists (
+       select 1
+       from jsonb_each(case when jsonb_typeof(target_redaction_counts) = 'object'
+         then target_redaction_counts else '{}'::jsonb end) e
+       where case when jsonb_typeof(e.value) = 'number' then
+         (e.value #>> '{}')::numeric < 0
+         or (e.value #>> '{}')::numeric <> trunc((e.value #>> '{}')::numeric)
+         else true end
+     )
      or octet_length(target_redaction_counts::text) > 2048 then
     raise exception 'Invalid AI privacy audit metadata' using errcode = '22023';
   end if;

@@ -91,3 +91,6 @@ server-only `APPBLOX_RUNTIME_ORIGIN`. See
 requirements. The host is not automatically deployed with the main app, and
 production enablement still requires browser security testing and independent
 review.
+
+
+Creator release review, publication, and rollback controls are documented in [the release workflow guide](docs/releases/creator-release-workflow.md).
