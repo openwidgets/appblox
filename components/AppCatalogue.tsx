@@ -48,6 +48,7 @@ export default function AppCatalogue({ apps, installedIds }: { apps: PublicApp[]
                 <h2>{app.name}</h2>
                 <p>{app.description || "No description has been added yet."}</p>
                 {isInstalled ? <span className="installed">Installed in your AppBlox account</span> : null}
+                {isInstalled ? <a className="app-open-link" href={`/apps/${encodeURIComponent(app.id)}`}>Open app</a> : null}
                 <button type="button" onClick={() => void changeInstallation(app.id)} disabled={!!busyId}>
                   {busyId === app.id ? "Working…" : isInstalled ? "Uninstall app" : "Install app"}
                 </button>
