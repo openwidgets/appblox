@@ -93,8 +93,9 @@ Still required before production:
 - Test supported browsers for origin isolation, opaque-origin behavior,
   storage/cookie isolation, malicious HTML/JS, CSP, navigation, resource
   loading, message replay, and storage consent/revocation.
-- Add independent server-side network egress controls and artifact integrity
-  verification; CSP is not a substitute for network-level egress filtering.
+- Add independent network egress controls and artifact integrity verification;
+  CSP and navigate-to support vary by browser and do not reliably prevent every
+  self-navigation or top-level egress path.
 - Complete creator publish/review/rollback and immutable artifact signing.
 - Apply migrations 0001–0008 to a disposable Supabase database and run all
   pgTAP tests.
