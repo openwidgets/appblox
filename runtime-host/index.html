@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>AppBlox App Runtime</title>
+  <link rel="stylesheet" href="/host.css">
+  <script src="/config.js"></script>
+  <script src="/host.js" defer></script>
+</head>
+<body>
+  <main id="runtime-status" role="status" aria-live="polite">
+    <p class="mark">APPBLOX RUNTIME</p>
+    <h1>Preparing app…</h1>
+    <p>The isolated app frame is waiting for an authenticated platform session.</p>
+  </main>
+  <iframe id="creator-app" title="App content" sandbox="allow-scripts" referrerpolicy="no-referrer" hidden></iframe>
+</body>
+</html>
