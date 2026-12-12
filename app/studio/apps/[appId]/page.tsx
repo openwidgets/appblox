@@ -14,7 +14,7 @@ export default async function CreatorAppEditorPage({ params }: Context) {
   const { data: app } = await supabase.from("apps")
     .select("id, name, description, status, visibility")
     .eq("id", appId).maybeSingle();
-  if (!app || app.status !== "draft" || app.visibility !== "private") notFound();
+  if (!app || !["draft", "published"].includes(app.status)) notFound();
 
   const runtime = getIsolatedRuntimeOrigin();
   return (
