@@ -27,11 +27,11 @@ create or replace function public.prevent_ai_privacy_audit_mutation()
 returns trigger
 language plpgsql
 set search_path = pg_catalog, public, pg_temp
-as $
+as $audit_guard$
 begin
   raise exception 'AI privacy audit records are append-only' using errcode = '55000';
 end;
-$;
+$audit_guard$;
 revoke all on function public.prevent_ai_privacy_audit_mutation() from public, anon, authenticated;
 drop trigger if exists ai_privacy_audit_no_mutation on public.ai_privacy_audit_events;
 create trigger ai_privacy_audit_no_mutation
