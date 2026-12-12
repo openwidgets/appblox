@@ -130,7 +130,8 @@ export default function CreatorAppEditor({ appId, appName, runtimeOrigin }: Prop
     <section style={{ padding: "28px 0 48px" }}>
       <p className="eyebrow">PRIVATE APP EDITOR</p>
       <h1 style={{ marginBottom: 8 }}>{appName}</h1>
-      <p className="intro">Draft changes remain private until you explicitly submit an immutable version for release review.</p>\n      <p><a href={`/studio/apps/${encodeURIComponent(appId)}/releases`}>Manage releases and rollback →</a></p>
+      <p className="intro">Draft changes remain private until you explicitly submit an immutable version for release review.</p>
+      <p><a href={`/studio/apps/${encodeURIComponent(appId)}/releases`}>Manage releases and rollback →</a></p>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", margin: "20px 0" }}>
         <button type="button" onClick={() => void saveDraft()} disabled={!loaded || busy}>Save draft</button>
         <button type="button" onClick={() => void createVersion()} disabled={!loaded || busy}>Create version snapshot</button>
