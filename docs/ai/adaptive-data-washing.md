@@ -11,7 +11,7 @@ A failed audit write is fail-closed: no provider request is made. Requests decla
 - High-confidence payment-card (Luhn), government-ID-like, health-context, and financial-account-context indicators are blocked.
 - Email, phone, and credential patterns are replaced with `[REDACTED]` before provider dispatch.
 - The request body is never written to the privacy audit table. Audit metadata includes purpose, declared/effective classifications, category labels, transformation labels, aggregate counts, policy version, payer/provider and allow/block decision.
-- Direct anon/authenticated table access is revoked. The SECURITY DEFINER writer derives the actor from `auth.uid()` and verifies creator membership.
+- Direct anon/authenticated table access is revoked. The SECURITY DEFINER audit writer is executable only by `service_role`; the route invokes it through a server-only service client only after authenticating the caller and verifying creator membership with the caller's session. The writer independently verifies that supplied user ID has creator membership. The service-role key must never enter browser/runtime bundles.
 
 ## Limitations and safety boundary
 This is a conservative deterministic first policy engine, not complete DLP, semantic classification, anonymisation, or a guarantee that sensitive information cannot reach a provider. Pattern and keyword detectors have false negatives and false positives; names, contextual disclosures, images, attachments, encoded content, and novel identifiers are not comprehensively inspected. Caller-supplied classification is not trusted as the sole control. The policy blocks detected high-risk categories rather than attempting to redact them.
@@ -21,7 +21,7 @@ Provider processing and retention remain subject to provider terms. External-pro
 ## Automated tests
 Run `npm test` for the Node test suite. It covers declared-sensitive blocking, supported card/government-ID/health/financial indicators, contact and credential redaction, input immutability, ordinary general prompts, and a non-Luhn number false-positive check. The CI workflow runs this suite before typecheck and build.
 
-These are unit tests of the deterministic policy function, not end-to-end provider, database, migration, RLS, or audit-trigger tests. Encoded/obfuscated payloads, attachments, images, semantic inference, and broad adversarial bypass coverage remain unimplemented.
+Node tests are unit tests of the deterministic policy function. The pgTAP suite in `supabase/tests/0006_adaptive_ai_data_washing.test.sql` checks database grants, the server-only writer boundary, malformed metadata rejection, and installation of the append-only trigger; it still requires execution against a local/test Supabase database. Provider-boundary and full route integration tests remain outstanding. Encoded/obfuscated payloads, attachments, images, semantic inference, and broad adversarial bypass coverage remain unimplemented.
 
 ## Validation required
-Apply migrations `0005` and `0006` in order, run `npm test`, typecheck/build, verify audit-table access and fail-closed behavior against a real Supabase test project, and inspect provider-bound payloads in a controlled environment. The test suite and CI changes are authored but have not been executed in this environment.
+Apply migrations `0005` and `0006` in order, run `npm test`, `supabase test db`, typecheck/build, verify audit-table access and fail-closed behavior against a real Supabase test project, and inspect provider-bound payloads in a controlled environment. These database tests and CI changes are authored but have not been executed in this environment.
