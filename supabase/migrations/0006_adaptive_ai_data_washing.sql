@@ -38,6 +38,33 @@ create trigger ai_privacy_audit_no_mutation
 before update or delete on public.ai_privacy_audit_events
 for each row execute function public.prevent_ai_privacy_audit_mutation();
 
+-- Validate the exact redaction-counter object without relying on PostgreSQL
+-- versions that lack jsonb_object_length.
+create or replace function public.is_valid_ai_redaction_counts(target jsonb)
+returns boolean
+language plpgsql
+immutable
+set search_path = pg_catalog, public, pg_temp
+as $counter_check$
+declare
+  item record;
+  numeric_value numeric;
+  required_keys text[] := array['email','phone','credential','governmentId','paymentCard'];
+begin
+  if target is null or jsonb_typeof(target) <> 'object' then return false; end if;
+  if not (target ?& required_keys) or (target - required_keys) <> '{}'::jsonb then return false; end if;
+  for item in select key, value from jsonb_each(target) loop
+    if jsonb_typeof(item.value) <> 'number' then return false; end if;
+    numeric_value := (item.value #>> '{}')::numeric;
+    if numeric_value < 0 or numeric_value <> trunc(numeric_value) then return false; end if;
+  end loop;
+  return true;
+exception when others then
+  return false;
+end;
+$counter_check$;
+revoke all on function public.is_valid_ai_redaction_counts(jsonb) from public, anon, authenticated;
+
 -- This writer is intentionally service-role-only. The application server first
 -- authenticates the end user and verifies creator membership using that user's
 -- session, then supplies the verified user ID to this private server-side RPC.
@@ -74,16 +101,7 @@ begin
        'email_redaction','phone_redaction','credential_redaction',
        'government_id_redaction','no_pattern_match'
      ]::text[] is not true
-     or target_redaction_counts is null
-     or jsonb_typeof(target_redaction_counts) <> 'object'
-     or (select count(*) from jsonb_object_keys(case when jsonb_typeof(target_redaction_counts) = 'object' then target_redaction_counts else '{}'::jsonb end)) <> 5
-     or (target_redaction_counts - array['email','phone','credential','governmentId','paymentCard']::text[]) <> '{}'::jsonb
-     or exists (
-       select 1 from jsonb_each(case when jsonb_typeof(target_redaction_counts) = 'object' then target_redaction_counts else '{}'::jsonb end) e
-       where jsonb_typeof(e.value) <> 'number'
-          or (e.value #>> '{}')::numeric < 0
-          or (e.value #>> '{}')::numeric <> trunc((e.value #>> '{}')::numeric)
-     )
+     or not public.is_valid_ai_redaction_counts(target_redaction_counts)
      or octet_length(target_redaction_counts::text) > 2048 then
     raise exception 'Invalid AI privacy audit metadata' using errcode = '22023';
   end if;
