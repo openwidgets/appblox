@@ -62,14 +62,14 @@ create or replace function public.prevent_app_version_mutation()
 returns trigger
 language plpgsql
 set search_path = pg_catalog, public
-as $
+as $immutable$
 begin
   if tg_op = 'DELETE' and pg_trigger_depth() > 1 then
     return old;
   end if;
   raise exception 'App versions are immutable' using errcode = '55000';
 end;
-$;
+$immutable$;
 
 drop trigger if exists app_versions_immutable on public.app_versions;
 create trigger app_versions_immutable
