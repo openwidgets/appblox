@@ -19,9 +19,9 @@ This is a conservative deterministic first policy engine, not complete DLP, sema
 Provider processing and retention remain subject to provider terms. External-processing consent remains mandatory. Do not describe this as GDPR/DPDP certification or production-ready protection. Independent privacy/security review, adversarial tests, processor terms, retention controls, and legal review remain release gates.
 
 ## Automated tests
-Run `npm test` for the Node test suite. It covers declared-sensitive blocking, supported card/government-ID/health/financial indicators, contact and credential redaction, input immutability, ordinary general prompts, and a non-Luhn number false-positive check. The CI workflow runs this suite before typecheck and build.
+Run `npm test` for the Node policy and gateway execution suites. It covers declared-sensitive blocking, supported card/government-ID/health/financial indicators, contact and credential redaction, input immutability, ordinary general prompts, and a non-Luhn number false-positive check. The CI workflow runs this suite before typecheck and build.
 
 Node tests are unit tests of the deterministic policy function. The pgTAP suite in `supabase/tests/0006_adaptive_ai_data_washing.test.sql` checks database grants, the server-only writer boundary, malformed metadata rejection, and installation of the append-only trigger; it still requires execution against a local/test Supabase database. Provider-boundary and full route integration tests remain outstanding. Encoded/obfuscated payloads, attachments, images, semantic inference, and broad adversarial bypass coverage remain unimplemented.
 
 ## Validation required
-Apply migrations `0005` and `0006` in order, run `npm test`, `supabase test db`, typecheck/build, verify audit-table access and fail-closed behavior against a real Supabase test project, and inspect provider-bound payloads in a controlled environment. These database tests and CI changes are authored but have not been executed in this environment.
+Apply migrations `0005` and `0006` in order, run `npm test`, `supabase test db`, typecheck/build, verify audit-table access against a real Supabase test project, and perform a live route/provider integration test in a controlled environment. The authored tests and CI changes have not been executed in this environment.
