@@ -219,7 +219,7 @@ begin
     where v.app_id = target_app_id and v.version = target_version
       and r.security_reviewed and r.privacy_reviewed and r.content_rights_confirmed
   ) then raise exception 'Rollback target must be a different, previously reviewed immutable release' using errcode = '22023'; end if;
-  update public.apps set published_version = target_version, updated_at = now() where id = target_app_id;
+  update public.apps set published_version = target_version, pending_version = null, updated_at = now() where id = target_app_id;
   insert into public.app_release_events(app_id, version, actor_id, event_type, details)
   values (target_app_id, target_version, actor, 'rolled_back',
     jsonb_build_object('previousVersion', previous_version));
