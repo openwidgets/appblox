@@ -1,0 +1,69 @@
+-- Privacy-safe, append-only metadata for AI gateway washing decisions.
+-- No prompt text, response text, matched values, credentials, or raw identifiers.
+create table if not exists public.ai_privacy_audit_events (
+  id uuid primary key default gen_random_uuid(),
+  request_id uuid not null unique,
+  app_id uuid not null references public.apps(id) on delete cascade,
+  tenant_id uuid not null references public.creator_tenants(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  purpose_code text not null check (purpose_code = 'ai_external_processing'),
+  declared_classification text not null check (declared_classification in ('general','personal','sensitive')),
+  effective_classification text not null check (effective_classification in ('general','personal','sensitive')),
+  detected_categories text[] not null default '{}',
+  transformations text[] not null default '{}',
+  redaction_counts jsonb not null default '{}'::jsonb,
+  policy_version text not null,
+  decision text not null check (decision in ('allow','block')),
+  payer_source text not null check (payer_source in ('appblox','user_byok','creator_byok')),
+  provider text not null check (provider in ('openai','anthropic')),
+  created_at timestamptz not null default now()
+);
+create index if not exists ai_privacy_audit_user_app_created_idx on public.ai_privacy_audit_events (user_id, app_id, created_at desc);
+alter table public.ai_privacy_audit_events enable row level security;
+revoke all on table public.ai_privacy_audit_events from anon, authenticated;
+
+create or replace function public.record_ai_privacy_decision(
+  target_request_id uuid, target_app_id uuid, target_declared_classification text,
+  target_effective_classification text, target_detected_categories text[],
+  target_transformations text[], target_redaction_counts jsonb, target_policy_version text,
+  target_decision text, target_payer_source text, target_provider text
+)
+returns uuid language plpgsql security definer
+set search_path = pg_catalog, public, pg_temp
+as $$
+declare actor uuid := auth.uid(); tenant uuid; audit_id uuid;
+begin
+  if actor is null then raise exception 'Authentication required' using errcode = '28000'; end if;
+  if target_request_id is null
+     or target_declared_classification not in ('general','personal','sensitive')
+     or target_effective_classification not in ('general','personal','sensitive')
+     or target_decision not in ('allow','block')
+     or target_payer_source not in ('appblox','user_byok','creator_byok')
+     or target_provider not in ('openai','anthropic')
+     or target_policy_version <> 'adaptive-wash-v1'
+     or coalesce(cardinality(target_detected_categories),0) > 12
+     or coalesce(cardinality(target_transformations),0) > 12
+     or target_redaction_counts is null or octet_length(target_redaction_counts::text) > 2048 then
+    raise exception 'Invalid AI privacy audit metadata' using errcode = '22023';
+  end if;
+  select a.tenant_id into tenant from public.apps a
+   where a.id = target_app_id and a.status in ('draft','published') for share;
+  if tenant is null or not exists (
+    select 1 from public.tenant_members m where m.tenant_id = tenant and m.user_id = actor
+      and m.role in ('owner','admin','developer')
+  ) then raise exception 'Creator access required for this app' using errcode = '42501'; end if;
+  insert into public.ai_privacy_audit_events (
+    request_id, app_id, tenant_id, user_id, purpose_code, declared_classification,
+    effective_classification, detected_categories, transformations, redaction_counts,
+    policy_version, decision, payer_source, provider
+  ) values (
+    target_request_id, target_app_id, tenant, actor, 'ai_external_processing',
+    target_declared_classification, target_effective_classification,
+    coalesce(target_detected_categories,'{}'), coalesce(target_transformations,'{}'),
+    target_redaction_counts, target_policy_version, target_decision, target_payer_source, target_provider
+  ) returning id into audit_id;
+  return audit_id;
+end;
+$$;
+revoke all on function public.record_ai_privacy_decision(uuid,uuid,text,text,text[],text[],jsonb,text,text,text,text) from public, anon;
+grant execute on function public.record_ai_privacy_decision(uuid,uuid,text,text,text[],text[],jsonb,text,text,text,text) to authenticated;
