@@ -1,6 +1,6 @@
 -- Run with: supabase test db
 begin;
-select plan(6);
+select plan(8);
 
 select ok(
   not has_table_privilege('anon', 'public.ai_privacy_audit_events', 'SELECT')
@@ -61,6 +61,26 @@ select ok(
     'EXECUTE'
   ),
   'browser roles cannot invoke the trigger function directly'
+);
+
+-- Exercise the same trigger function with a disposable row, avoiding fixtures
+-- or writes to production-shaped app/user tables.
+create temporary table ai_audit_mutation_probe (id integer primary key);
+create trigger ai_audit_mutation_probe_guard
+before update or delete on ai_audit_mutation_probe
+for each row execute function public.prevent_ai_privacy_audit_mutation();
+insert into ai_audit_mutation_probe values (1);
+select throws_ok(
+  $update ai_audit_mutation_probe set id = 2 where id = 1$,
+  '55000',
+  'AI privacy audit records are append-only',
+  'append-only trigger rejects updates'
+);
+select throws_ok(
+  $delete from ai_audit_mutation_probe where id = 1$,
+  '55000',
+  'AI privacy audit records are append-only',
+  'append-only trigger rejects deletes'
 );
 
 select * from finish();
