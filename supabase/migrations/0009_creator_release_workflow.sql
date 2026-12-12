@@ -2,7 +2,8 @@
 -- apps.version remains the monotonically increasing snapshot sequence; published_version
 -- is the independently controlled public release pointer.
 alter table public.apps
-  add column if not exists published_version integer;\nalter table public.apps add column if not exists pending_version integer;
+  add column if not exists published_version integer;
+alter table public.apps add column if not exists pending_version integer;
 
 create table if not exists public.app_release_approvals (
   app_id uuid not null references public.apps(id) on delete cascade,
@@ -97,7 +98,8 @@ begin
   if not exists (select 1 from public.app_versions v where v.app_id = target_app_id and v.version = target_version) then
     raise exception 'Immutable version not found' using errcode = '22023';
   end if;
-  update public.apps set status = case when status = 'draft' then 'review' else status end,\n    pending_version = target_version, updated_at = now() where id = target_app_id;
+  update public.apps set status = case when status = 'draft' then 'review' else status end,
+    pending_version = target_version, updated_at = now() where id = target_app_id;
   insert into public.app_release_events(app_id, version, actor_id, event_type)
   values (target_app_id, target_version, actor, 'submitted');
 end;
@@ -132,7 +134,8 @@ begin
   from public.apps a
   join public.tenant_members m on m.tenant_id = a.tenant_id
   where a.id = target_app_id and m.user_id = actor
-    and m.role in ('owner','admin') and a.status = 'review'
+    and m.role in ('owner','admin') and a.status in ('review','published')
+    and a.pending_version = target_version
   for update of a;
   if tenant is null then raise exception 'App awaiting review and owner or admin access required' using errcode = '42501'; end if;
   if not exists (select 1 from public.app_versions v where v.app_id = target_app_id and v.version = target_version) then
@@ -171,7 +174,8 @@ begin
   from public.apps a
   join public.tenant_members m on m.tenant_id = a.tenant_id
   where a.id = target_app_id and m.user_id = actor
-    and m.role in ('owner','admin') and a.status = 'review'
+    and m.role in ('owner','admin') and a.status in ('review','published')
+    and a.pending_version = target_version
   for update of a;
   if tenant is null then raise exception 'App awaiting review and owner or admin access required' using errcode = '42501'; end if;
   if not exists (
