@@ -86,11 +86,13 @@ export default function AppRuntimeFrame({ appId, version, html, runtimeOrigin }:
   const bootstrapRef = useRef<(() => void) | null>(null);
   const identityRef = useRef("");
   const htmlRef = useRef(html);
+  const renderedHtmlRef = useRef("");
   htmlRef.current = html;
   const identity = `${appId}:${version}:${runtimeOrigin}`;
   if (identityRef.current !== identity) {
     identityRef.current = identity;
     frameLoadedRef.current = false;
+    renderedHtmlRef.current = "";
   }
   const portRef = useRef<MessagePort | null>(null);
   const nonceRef = useRef("");
@@ -188,6 +190,7 @@ export default function AppRuntimeFrame({ appId, version, html, runtimeOrigin }:
         return;
       }
       if (data.type === "APPBLOX_RUNTIME_READY" && !finished) {
+        renderedHtmlRef.current = htmlRef.current;
         channel.port1.postMessage({ type: "APPBLOX_RENDER", appId, version, nonce, html: htmlRef.current });
       } else if (data.type === "APPBLOX_RENDERED") {
         if (!finished) {
@@ -258,7 +261,8 @@ export default function AppRuntimeFrame({ appId, version, html, runtimeOrigin }:
   }, [appId, version, runtimeOrigin]);
 
   useEffect(() => {
-    if (status !== "ready" || !portRef.current) return;
+    if (status !== "ready" || !portRef.current || renderedHtmlRef.current === html) return;
+    renderedHtmlRef.current = html;
     portRef.current.postMessage({
       type: "APPBLOX_RENDER",
       appId,
