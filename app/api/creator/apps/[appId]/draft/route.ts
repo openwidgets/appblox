@@ -36,6 +36,10 @@ export async function GET(_request: Request, context: Context) {
     .from("apps").select("id, tenant_id, name, description, status, visibility, version")
     .eq("id", appId).maybeSingle();
   if (appError || !app) return NextResponse.json({ error: "App not found or access denied." }, { status: 404 });
+  const { data: membership } = await supabase.from("tenant_members")
+    .select("role").eq("tenant_id", app.tenant_id).eq("user_id", user.id)
+    .in("role", ["owner", "admin", "developer"]).maybeSingle();
+  if (!membership) return NextResponse.json({ error: "Creator access required." }, { status: 404 });
   if (!["draft", "published"].includes(app.status)) {
     return NextResponse.json({ error: "This app is not currently editable." }, { status: 409 });
   }
