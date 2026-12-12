@@ -16,7 +16,7 @@ export default async function InstalledAppPage({ params }: Context) {
   if (!user) redirect("/login");
 
   const { data: app, error: appError } = await supabase.from("apps")
-    .select("id, name, slug, description, version, status, visibility")
+    .select("id, name, slug, description, version, published_version, status, visibility")
     .eq("id", appId).maybeSingle();
   if (appError || !app || app.status !== "published" || app.visibility !== "public") notFound();
 
@@ -38,14 +38,14 @@ export default async function InstalledAppPage({ params }: Context) {
 
   const { data: version, error: versionError } = await supabase.from("app_versions")
     .select("version, html, css, js")
-    .eq("app_id", appId).eq("version", app.version).maybeSingle();
+    .eq("app_id", appId).eq("version", app.published_version).maybeSingle();
   const runtime = getIsolatedRuntimeOrigin();
 
   return (
     <main className="shell catalogue-shell">
       <nav className="nav"><Link className="brand" href="/">AppBlox</Link><Link href="/apps">← App catalogue</Link></nav>
       <section className="catalogue-hero" style={{ paddingBottom: 20 }}>
-        <p className="eyebrow">INSTALLED APP · VERSION {app.version}</p>
+        <p className="eyebrow">INSTALLED APP · VERSION {app.published_version}</p>
         <h1>{app.name}</h1>
         <p className="intro">{app.description || "A published AppBlox app."}</p>
       </section>
