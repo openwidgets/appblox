@@ -21,6 +21,13 @@ export default function CreatorAppEditor({ appId, appName, runtimeOrigin }: Prop
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("Loading private draft…");
   const [revision, setRevision] = useState(0);
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [aiResult, setAiResult] = useState("");
+  const [aiResultTab, setAiResultTab] = useState<keyof Draft>("html");
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiConsent, setAiConsent] = useState(false);
+  const [aiClassification, setAiClassification] = useState<"general" | "personal" | "sensitive">("general");
+  const [aiNotice, setAiNotice] = useState("");
   const previewHtml = useMemo(() => {
     const escapedCss = draft.css.replace(/<\/style/gi, "<\\/style");
     const escapedJs = draft.js.replace(/<\/script/gi, "<\\/script");
@@ -75,6 +82,49 @@ export default function CreatorAppEditor({ appId, appName, runtimeOrigin }: Prop
     } finally { setBusy(false); }
   }
 
+  async function generateWithAi() {
+    if (!aiPrompt.trim() || !aiConsent || aiBusy) return;
+    setAiBusy(true);
+    setAiNotice("Sending a washed prompt to the selected AI provider…");
+    setAiResult("");
+    try {
+      const response = await fetch("/api/ai/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          appId,
+          payerSource: "appblox",
+          externalProcessingConsent: aiConsent,
+          dataClassification: aiClassification,
+          messages: [{ role: "user", content: `Generate source code for the ${tab.toUpperCase()} file only. Return code only, without Markdown fences. Task: ${aiPrompt.trim()}` }],
+          maxOutputTokens: 1024,
+        }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "AI request failed.");
+      if (typeof body.text !== "string") throw new Error("The AI response was empty.");
+      setAiResult(body.text);
+      setAiResultTab(tab);
+      const redactions = typeof body.privacy?.totalRedactions === "number" ? body.privacy.totalRedactions : 0;
+      setAiNotice(`Response ready. ${redactions} pattern(s) redacted before provider dispatch. Review before inserting.`);
+    } catch (error) {
+      setAiNotice(error instanceof Error ? error.message : "AI request failed.");
+    } finally {
+      setAiBusy(false);
+    }
+  }
+
+  function insertAiResult() {
+    if (!aiResult) return;
+    setDraft((current) => ({
+      ...current,
+      [aiResultTab]: `${current[aiResultTab]}${current[aiResultTab].endsWith("\n") || !current[aiResultTab] ? "" : "\n"}\n${aiResult}`,
+    }));
+    setRevision((value) => value + 1);
+    setAiNotice(`AI result inserted into ${aiResultTab.toUpperCase()}. Review the preview and save when ready.`);
+    setAiResult("");
+  }
+
   const editorValue = draft[tab];
   return (
     <section style={{ padding: "28px 0 48px" }}>
@@ -101,6 +151,35 @@ export default function CreatorAppEditor({ appId, appName, runtimeOrigin }: Prop
             style={{ width: "100%", minHeight: 480, resize: "vertical", padding: 16, borderRadius: 12, border: "1px solid #39334f", background: "#100e19", color: "#f1edff", fontFamily: "ui-monospace, SFMono-Regular, monospace", fontSize: 13, lineHeight: 1.55 }}
           />
           <p style={{ fontSize: 12, color: "#a9a1c0" }}>Revision {revision} · HTML, CSS and JavaScript are stored as private source. Avoid putting secrets in app code.</p>
+          <section style={{ margin: "18px 0", padding: 14, border: "1px solid #39334f", borderRadius: 12, background: "#151220" }}>
+            <h2 style={{ fontSize: 16, marginTop: 0 }}>AppBlox AI assistant</h2>
+            <p style={{ fontSize: 12, color: "#bdb6d5" }}>Generates a suggestion for the selected {tab.toUpperCase()} file. Results are not inserted or executed until you review and choose Insert.</p>
+            <label style={{ display: "block", fontSize: 12, marginBottom: 6 }}>Payer source</label>
+            <select aria-label="AI payer source" defaultValue="appblox" disabled style={{ width: "100%", marginBottom: 10 }}>
+              <option value="appblox">AppBlox-managed AI</option>
+              <option value="user_byok" disabled>User BYOK — not connected</option>
+              <option value="creator_byok" disabled>Creator BYOK — not connected</option>
+            </select>
+            <label style={{ display: "block", fontSize: 12, marginBottom: 6 }}>Data classification</label>
+            <select aria-label="AI data classification" value={aiClassification} onChange={(event) => setAiClassification(event.target.value as typeof aiClassification)} style={{ width: "100%", marginBottom: 10 }}>
+              <option value="general">General</option>
+              <option value="personal">Personal — best-effort pattern redaction only</option>
+              <option value="sensitive">Sensitive — blocked by gateway</option>
+            </select>
+            <textarea value={aiPrompt} onChange={(event) => setAiPrompt(event.target.value)} maxLength={10000} rows={3} placeholder={`Describe what you want the ${tab.toUpperCase()} code to do…`} style={{ width: "100%", padding: 10, borderRadius: 8, background: "#100e19", color: "#f1edff", border: "1px solid #39334f" }} />
+            <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 12, margin: "10px 0", color: "#c7c0dc" }}>
+              <input type="checkbox" checked={aiConsent} onChange={(event) => setAiConsent(event.target.checked)} />
+              I agree to send this prompt to the configured external AI provider. It may process the data under its own terms. Pattern redaction is not anonymisation.
+            </label>
+            <button type="button" onClick={() => void generateWithAi()} disabled={!loaded || aiBusy || !aiPrompt.trim() || !aiConsent}> {aiBusy ? "Generating…" : "Generate suggestion"} </button>
+            {aiNotice ? <p role="status" style={{ fontSize: 12, color: "#c7c0dc" }}>{aiNotice}</p> : null}
+            {aiResult ? (
+              <div style={{ marginTop: 12 }}>
+                <pre style={{ maxHeight: 240, overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere", padding: 12, borderRadius: 8, background: "#0d0b14", color: "#e9e3ff", fontSize: 12 }}>{aiResult}</pre>
+                <button type="button" onClick={insertAiResult}>Insert into {aiResultTab.toUpperCase()} after review</button>
+              </div>
+            ) : null}
+          </section>
           <h2 style={{ fontSize: 16 }}>Version history</h2>
           <ol style={{ color: "#c7c0dc", fontSize: 13 }}>
             {versions.map((item) => <li key={item.version}>v{item.version} · {new Date(item.created_at).toLocaleString()}</li>)}
