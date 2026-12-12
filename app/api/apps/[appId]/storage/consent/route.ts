@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getAuthenticatedUser, isValidUuid, sameOriginMutation } from "@/lib/apps/storage";
+import { getAuthenticatedUser, isValidUuid, sameOriginMutation, readJsonLimited } from "@/lib/apps/storage";
 
 type RouteContext = { params: Promise<{ appId: string }> };
 
@@ -19,11 +19,9 @@ export async function POST(request: Request, context: RouteContext) {
   const { supabase, user } = await getAuthenticatedUser();
   if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
 
-  const rawBody = await request.text();
-  if (new TextEncoder().encode(rawBody).byteLength > 4096) return NextResponse.json({ error: "Request body is too large." }, { status: 413 });
-  let body: unknown = null;
-  try { body = JSON.parse(rawBody); } catch { body = null; }
-  const parsed = grantSchema.safeParse(body);
+  const body = await readJsonLimited(request, 4096);
+  if (!body.ok) return NextResponse.json({ error: body.status === 413 ? "Request body is too large." : "Invalid JSON body." }, { status: body.status });
+  const parsed = grantSchema.safeParse(body.value);
   if (!parsed.success) return NextResponse.json({ error: "Select read and/or write access and a valid optional expiry." }, { status: 400 });
   const expiresAt = parsed.data.expiresAt ?? null;
   if (expiresAt && Date.parse(expiresAt) <= Date.now()) {
