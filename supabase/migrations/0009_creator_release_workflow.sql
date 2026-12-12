@@ -48,7 +48,7 @@ alter table public.app_release_reviews enable row level security;
 alter table public.app_release_events enable row level security;
 revoke all on public.app_release_reviews, public.app_release_events from anon, authenticated;
 -- Authenticated creators may edit descriptive metadata, never the release pointer.
-revoke update on public.apps from authenticated;
+revoke update on public.apps from public, anon, authenticated;
 grant update (name, description, slug, updated_at) on public.apps to authenticated;
 grant select on public.app_release_reviews, public.app_release_events to authenticated;
 create policy "creator members read release reviews"
@@ -87,7 +87,6 @@ create or replace function public.guard_app_release_pointer()
 returns trigger language plpgsql
 set search_path = pg_catalog, public, pg_temp
 as $$
-declare action text;
 begin
   if new.status is distinct from old.status
      or new.visibility is distinct from old.visibility
