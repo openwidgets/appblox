@@ -210,7 +210,8 @@ begin
     from public.apps a where a.id = target_app_id for share;
   select exists (select 1 from public.tenant_members m where m.tenant_id = tenant
     and m.user_id = target_user_id and m.role in ('owner','admin','developer')) into is_creator;
-  select coalesce(p.enabled,false) into policy_enabled from public.app_ai_policies p where p.app_id = target_app_id;
+  select coalesce((select p.enabled from public.app_ai_policies p
+    where p.app_id = target_app_id and p.tenant_id = tenant), false) into policy_enabled;
   if not is_creator and not (app_status = 'published' and app_visibility = 'public'
       and policy_enabled and exists (select 1 from public.app_installations i
         where i.app_id = target_app_id and i.tenant_id = tenant and i.user_id = target_user_id
