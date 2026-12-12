@@ -1,5 +1,5 @@
 begin;
-select plan(11);
+select plan(12);
 
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at)
 values
@@ -29,7 +29,7 @@ select set_config('request.jwt.claim.sub', '12000000-0000-4000-8000-000000000001
 select set_config('request.jwt.claim.role', 'authenticated', true);
 
 select lives_ok(
-  $$ select public.submit_app_release('32000000-0000-4000-8000-000000000001', 2) $$,
+  $$ select public.submit_app_release('32000000-0000-4000-8000-000000000001', 1) $,
   'owner can submit an existing immutable version for review'
 );
 select is(
@@ -42,7 +42,11 @@ select lives_ok(
   'owner can attest a prior immutable version for rollback eligibility'
 );
 select lives_ok(
-  $$ select public.approve_app_release('32000000-0000-4000-8000-000000000001', 2, true, true, true, 'Reviewed release') $$,
+  $$ select public.submit_app_release('32000000-0000-4000-8000-000000000001', 2) $,
+  'owner can submit a later candidate while preserving the published release'
+);
+select lives_ok(
+  $ select public.approve_app_release('32000000-0000-4000-8000-000000000001', 2, true, true, true, 'Reviewed release') $,
   'owner can record all required release attestations'
 );
 select lives_ok(
