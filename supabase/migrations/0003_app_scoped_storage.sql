@@ -324,7 +324,7 @@ returns table (
 language plpgsql
 security definer
 set search_path = pg_catalog, public, pg_temp
-as $
+as $$
 declare
   v_actor uuid := auth.uid();
   v_tenant_id uuid;
@@ -349,8 +349,7 @@ begin
       and g.revoked_at is null and (g.expires_at is null or g.expires_at > now())
     order by g.created_at desc;
 end;
-$;
-
+$$;
 revoke all on function public.list_app_storage_consents(uuid) from public, anon, authenticated;
 revoke all on function public.grant_app_storage_consent(uuid, text[], timestamptz) from public, anon, authenticated;
 revoke all on function public.revoke_app_storage_consent(uuid, uuid) from public, anon, authenticated;
