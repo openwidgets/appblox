@@ -1,4 +1,4 @@
-import type { ChatMessage } from "@/lib/ai/data-washing";
+import type { ChatMessage } from "./data-washing";
 
 export type ProviderName = "openai" | "anthropic";
 export type ProviderResult = {
