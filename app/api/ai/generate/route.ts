@@ -32,7 +32,7 @@ export async function POST(request: Request) {
   const parsed = requestSchema.safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: "Provide a valid app, payer choice, consent, classification and message list." }, { status: 400 });
   if (parsed.data.payerSource !== "appblox") return NextResponse.json({ error: "The selected payer source is not connected yet. AppBlox will not silently switch to another payer." }, { status: 501 });
-  const { data: app, error: appError } = await supabase.from("apps").select("id, tenant_id, status").eq("id", parsed.data.appId).maybeSingle();
+  const { data: app, error: appError } = await supabase.from("apps").select("id, tenant_id, status, visibility").eq("id", parsed.data.appId).maybeSingle();
   if (appError || !app || !["draft", "published"].includes(app.status)) return NextResponse.json({ error: "App not found or unavailable." }, { status: 404 });
   const { data: membership } = await supabase.from("tenant_members").select("role")
     .eq("tenant_id", app.tenant_id).eq("user_id", user.id)
