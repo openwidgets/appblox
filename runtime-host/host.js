@@ -12,6 +12,8 @@
   let initialized = false;
   let bridgePort = null;
   let bridgeNonce = "";
+  const pendingStorageRequests = new Set();
+  const bridgeRequestTimes = [];
 
   function fail(message) {
     if (bridgePort) bridgePort.close();
@@ -126,6 +128,8 @@
     }
 
     if (data.type === "APPBLOX_STORAGE_RESULT" && validRequestId(data.requestId)) {
+      if (!pendingStorageRequests.has(data.requestId)) return;
+      pendingStorageRequests.delete(data.requestId);
       try {
         appFrame.contentWindow?.postMessage({
           type: "APPBLOX_STORAGE_RESULT",
@@ -167,6 +171,22 @@
       event.source.postMessage({ type: "APPBLOX_STORAGE_RESULT", requestId: data.requestId, ok: false, error: "Runtime bridge is not ready." }, "*");
       return;
     }
+    if (pendingStorageRequests.has(data.requestId)) {
+      event.source.postMessage({ type: "APPBLOX_STORAGE_RESULT", requestId: data.requestId, ok: false, error: "Duplicate request ID." }, "*");
+      return;
+    }
+    if (pendingStorageRequests.size >= 8) {
+      event.source.postMessage({ type: "APPBLOX_STORAGE_RESULT", requestId: data.requestId, ok: false, error: "Too many storage requests are in progress." }, "*");
+      return;
+    }
+    const now = Date.now();
+    while (bridgeRequestTimes.length && bridgeRequestTimes[0] < now - 60000) bridgeRequestTimes.shift();
+    if (bridgeRequestTimes.length >= 60) {
+      event.source.postMessage({ type: "APPBLOX_STORAGE_RESULT", requestId: data.requestId, ok: false, error: "Storage request rate limit reached." }, "*");
+      return;
+    }
+    bridgeRequestTimes.push(now);
+    pendingStorageRequests.add(data.requestId);
 
     bridgePort.postMessage({
       type: "APPBLOX_STORAGE_REQUEST",
