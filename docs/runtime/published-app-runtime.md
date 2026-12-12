@@ -72,15 +72,38 @@ authorization remain authoritative.
 
 ## Publication and version policy
 
-The launch route requires an authenticated user, a public published app, an
-active installation, and an immutable app_versions row matching apps.version.
-Migration 0008 permits authenticated users to read only the current public
-version; creator membership remains the separate path for private version
-history.
+The authenticated launch route requires a public published app, an active
+installation, and an immutable `app_versions` row matching
+`apps.published_version`. `apps.version` is the monotonically increasing
+snapshot sequence; it is not the public release pointer. The separate
+`apps.pending_version` identifies a candidate under review. A published app
+continues serving its current `published_version` while a new candidate is
+reviewed.
 
-This is a launch/runtime foundation, not a complete publishing workflow.
-There is no creator publish/review/rollback control yet. Do not manually mark
-apps published until a reviewed publishing flow is deployed.
+Creator owners/admins can manage releases from
+`/studio/apps/<appId>/releases`:
+1. Submit an existing immutable version for review. The server refuses this
+   action unless the separate HTTPS runtime origin is configured and valid.
+2. Record explicit security, privacy/data-handling, and content-rights
+   attestations for that exact candidate.
+3. Explicitly publish the attested candidate. The database atomically changes
+   the public version pointer; it does not mutate the snapshot.
+4. Roll back only to a different immutable version with a prior approval
+   record. Rollback changes the public pointer and records an audit event.
+
+Migration 0009 adds release approvals/events and the
+`published_version`/`pending_version` pointers. Migration 0010 prevents
+browser clients from directly writing publication fields and revokes direct
+app updates. Migration 0011 permits creators to prepare a new private
+candidate snapshot for an already published app. Release actions use
+authenticated SECURITY DEFINER RPCs that derive the actor from `auth.uid()`;
+creator owner/admin membership and an active workspace are required.
+
+The review checkboxes are a creator self-attestation, not an independent
+AppBlox moderation, malware, security, or legal review. They do not replace
+independent review before production. Direct manual changes to app status,
+visibility, version pointers, or immutable snapshots are not a supported
+publishing workflow.
 
 ## Validation and release gates
 
@@ -96,7 +119,7 @@ Still required before production:
 - Add independent network egress controls and artifact integrity verification;
   CSP and navigate-to support vary by browser and do not reliably prevent every
   self-navigation or top-level egress path.
-- Complete creator publish/review/rollback and immutable artifact signing.
+- Complete independent creator/app review, immutable artifact signing and digest verification, and malware scanning.
 - Apply migrations 0001–0008 to a disposable Supabase database and run all
   pgTAP tests.
 - Complete independent security review and penetration testing.
