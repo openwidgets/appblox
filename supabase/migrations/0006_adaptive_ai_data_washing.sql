@@ -38,19 +38,26 @@ create trigger ai_privacy_audit_no_mutation
 before update or delete on public.ai_privacy_audit_events
 for each row execute function public.prevent_ai_privacy_audit_mutation();
 
+-- This writer is intentionally service-role-only. The application server first
+-- authenticates the end user and verifies creator membership using that user's
+-- session, then supplies the verified user ID to this private server-side RPC.
+-- Never expose the service-role key to browser/runtime code.
 create or replace function public.record_ai_privacy_decision(
-  target_request_id uuid, target_app_id uuid, target_declared_classification text,
-  target_effective_classification text, target_detected_categories text[],
-  target_transformations text[], target_redaction_counts jsonb, target_policy_version text,
+  target_request_id uuid, target_app_id uuid, target_user_id uuid,
+  target_declared_classification text, target_effective_classification text,
+  target_detected_categories text[], target_transformations text[],
+  target_redaction_counts jsonb, target_policy_version text,
   target_decision text, target_payer_source text, target_provider text
 )
 returns uuid language plpgsql security definer
 set search_path = pg_catalog, public, pg_temp
 as $$
-declare actor uuid := auth.uid(); tenant uuid; audit_id uuid;
+declare tenant uuid; audit_id uuid;
 begin
-  if actor is null then raise exception 'Authentication required' using errcode = '28000'; end if;
-  if target_request_id is null
+  if coalesce(auth.role(), '') <> 'service_role' then
+    raise exception 'Server-side audit writer required' using errcode = '42501';
+  end if;
+  if target_request_id is null or target_user_id is null
      or target_declared_classification not in ('general','personal','sensitive')
      or target_effective_classification not in ('general','personal','sensitive')
      or target_decision not in ('allow','block')
@@ -83,7 +90,7 @@ begin
   select a.tenant_id into tenant from public.apps a
    where a.id = target_app_id and a.status in ('draft','published') for share;
   if tenant is null or not exists (
-    select 1 from public.tenant_members m where m.tenant_id = tenant and m.user_id = actor
+    select 1 from public.tenant_members m where m.tenant_id = tenant and m.user_id = target_user_id
       and m.role in ('owner','admin','developer')
   ) then raise exception 'Creator access required for this app' using errcode = '42501'; end if;
   insert into public.ai_privacy_audit_events (
@@ -91,7 +98,7 @@ begin
     effective_classification, detected_categories, transformations, redaction_counts,
     policy_version, decision, payer_source, provider
   ) values (
-    target_request_id, target_app_id, tenant, actor, 'ai_external_processing',
+    target_request_id, target_app_id, tenant, target_user_id, 'ai_external_processing',
     target_declared_classification, target_effective_classification,
     coalesce(target_detected_categories,'{}'), coalesce(target_transformations,'{}'),
     target_redaction_counts, target_policy_version, target_decision, target_payer_source, target_provider
@@ -99,5 +106,5 @@ begin
   return audit_id;
 end;
 $$;
-revoke all on function public.record_ai_privacy_decision(uuid,uuid,text,text,text[],text[],jsonb,text,text,text,text) from public, anon;
-grant execute on function public.record_ai_privacy_decision(uuid,uuid,text,text,text[],text[],jsonb,text,text,text,text) to authenticated;
+revoke all on function public.record_ai_privacy_decision(uuid,uuid,uuid,text,text,text[],text[],jsonb,text,text,text,text) from public, anon, authenticated;
+grant execute on function public.record_ai_privacy_decision(uuid,uuid,uuid,text,text,text[],text[],jsonb,text,text,text,text) to service_role;
