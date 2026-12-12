@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { washMessages, type ChatMessage } from "@/lib/ai/data-washing";
 import { callProvider, type ProviderName } from "@/lib/ai/providers";
 export const runtime = "nodejs";
@@ -41,16 +42,23 @@ export async function POST(request: Request) {
   if (inputChars < 1 || inputChars > 24_000) return NextResponse.json({ error: "Combined message content must be between 1 and 24,000 characters." }, { status: 400 });
   const washed = washMessages(messages, parsed.data.dataClassification);
   const requestId = crypto.randomUUID();
-  const audit = await supabase.rpc("record_ai_privacy_decision", {
-    target_request_id: requestId, target_app_id: app.id,
-    target_declared_classification: washed.declaredClassification,
-    target_effective_classification: washed.effectiveClassification,
-    target_detected_categories: washed.detectedCategories,
-    target_transformations: washed.transformations, target_redaction_counts: washed.redactions,
-    target_policy_version: washed.policyVersion, target_decision: washed.decision,
-    target_payer_source: parsed.data.payerSource, target_provider: config.provider,
-  });
-  if (audit.error) return NextResponse.json({ error: "Could not record the privacy decision. Provider dispatch was stopped." }, { status: 503 });
+  try {
+    // Elevated credentials remain on the server. User authentication and creator
+    // membership were verified above using the caller's session before this write.
+    const auditClient = createSupabaseAdminClient();
+    const audit = await auditClient.rpc("record_ai_privacy_decision", {
+      target_request_id: requestId, target_app_id: app.id, target_user_id: user.id,
+      target_declared_classification: washed.declaredClassification,
+      target_effective_classification: washed.effectiveClassification,
+      target_detected_categories: washed.detectedCategories,
+      target_transformations: washed.transformations, target_redaction_counts: washed.redactions,
+      target_policy_version: washed.policyVersion, target_decision: washed.decision,
+      target_payer_source: parsed.data.payerSource, target_provider: config.provider,
+    });
+    if (audit.error) return NextResponse.json({ error: "Could not record the privacy decision. Provider dispatch was stopped." }, { status: 503 });
+  } catch {
+    return NextResponse.json({ error: "Could not record the privacy decision. Provider dispatch was stopped." }, { status: 503 });
+  }
   if (washed.decision === "block") return NextResponse.json({
     error: "This request contains data classified as sensitive and was blocked before external provider dispatch.",
     privacy: { decision: "block", effectiveClassification: washed.effectiveClassification, detectedCategories: washed.detectedCategories, policyVersion: washed.policyVersion },
