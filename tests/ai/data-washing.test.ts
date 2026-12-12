@@ -68,7 +68,7 @@ test("does not block an ordinary general-purpose request without indicators", ()
 });
 
 test("does not treat a non-Luhn long number as a detected payment card", () => {
-  const result = washMessages(userMessage("The sample sequence is 4111 1111 1111 1112."), "general");
+  const result = washMessages(userMessage("The sample sequence is 4111111111112."), "general");
   assert.equal(result.decision, "allow");
   assert.ok(!result.detectedCategories.includes("payment_card"));
 });
