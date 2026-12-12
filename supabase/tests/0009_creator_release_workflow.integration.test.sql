@@ -69,14 +69,14 @@ select ok(
   'browser clients cannot update release pointers or immutable snapshots directly'
 );
 select throws_ok(
-  $ update public.apps set status = 'published' where id = '32000000-0000-4000-8000-000000000001' $,
+  $q$ update public.apps set status = 'published' where id = '32000000-0000-4000-8000-000000000001' $q$,
   '42501', 'permission denied for table apps',
   'browser clients cannot bypass the release state machine'
 );
 
 reset role;
 select throws_ok(
-  $ update public.app_versions set html = '<p>tampered</p>' where app_id = '32000000-0000-4000-8000-000000000001' and version = 1 $,
+  $q$ update public.app_versions set html = '<p>tampered</p>' where app_id = '32000000-0000-4000-8000-000000000001' and version = 1 $q$,
   '55000', 'App versions are immutable',
   'immutable snapshots cannot be edited in place'
 );
