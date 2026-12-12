@@ -10,6 +10,22 @@ const contentSchema = z.object({
 
 type Context = { params: Promise<{ appId: string }> };
 
+async function readEditorBody(request: Request): Promise<{ data: unknown; error?: string; status?: number }> {
+  const declaredLength = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declaredLength) && declaredLength > 1_100_000) {
+    return { data: null, error: "Editor request is too large.", status: 413 };
+  }
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 1_100_000) {
+    return { data: null, error: "Editor request is too large.", status: 413 };
+  }
+  try {
+    return { data: JSON.parse(raw) };
+  } catch {
+    return { data: null, error: "Request body must be valid JSON.", status: 400 };
+  }
+}
+
 export async function GET(_request: Request, context: Context) {
   const { appId } = await context.params;
   const supabase = await createSupabaseServerClient();
@@ -42,7 +58,9 @@ export async function PUT(request: Request, context: Context) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
 
-  const parsed = contentSchema.safeParse(await request.json().catch(() => null));
+  const body = await readEditorBody(request);
+  if (body.error) return NextResponse.json({ error: body.error }, { status: body.status });
+  const parsed = contentSchema.safeParse(body.data);
   if (!parsed.success) return NextResponse.json({ error: "Editor content is invalid or too large." }, { status: 400 });
 
   const { data: app } = await supabase.from("apps")
