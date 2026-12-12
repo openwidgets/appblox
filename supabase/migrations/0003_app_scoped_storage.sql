@@ -313,12 +313,51 @@ begin
 end;
 $$;
 
+
+create or replace function public.list_app_storage_consents(p_app_id uuid)
+returns table (
+  grant_id uuid,
+  actions text[],
+  expires_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $
+declare
+  v_actor uuid := auth.uid();
+  v_tenant_id uuid;
+begin
+  if v_actor is null then
+    raise exception 'Authentication required' using errcode = '28000';
+  end if;
+
+  select a.tenant_id into v_tenant_id
+  from public.apps a
+  where a.id = p_app_id and a.visibility = 'public' and a.status = 'published';
+  if v_tenant_id is null then
+    raise exception 'Published public app not found' using errcode = 'P0002';
+  end if;
+
+  return query
+    select g.id, g.actions, g.expires_at
+    from public.consent_grants g
+    where g.user_id = v_actor and g.tenant_id = v_tenant_id and g.app_id = p_app_id
+      and g.purpose = 'app_storage'
+      and g.data_categories @> array['app_storage']::text[]
+      and g.revoked_at is null and (g.expires_at is null or g.expires_at > now())
+    order by g.created_at desc;
+end;
+$;
+
+revoke all on function public.list_app_storage_consents(uuid) from public, anon, authenticated;
 revoke all on function public.grant_app_storage_consent(uuid, text[], timestamptz) from public, anon, authenticated;
 revoke all on function public.revoke_app_storage_consent(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.put_app_storage(uuid, text, text, text, text) from public, anon, authenticated;
 revoke all on function public.get_app_storage(uuid, text) from public, anon, authenticated;
 revoke all on function public.delete_app_storage(uuid, text) from public, anon, authenticated;
 
+grant execute on function public.list_app_storage_consents(uuid) to authenticated;
 grant execute on function public.grant_app_storage_consent(uuid, text[], timestamptz) to authenticated;
 grant execute on function public.revoke_app_storage_consent(uuid, uuid) to authenticated;
 grant execute on function public.put_app_storage(uuid, text, text, text, text) to authenticated;
