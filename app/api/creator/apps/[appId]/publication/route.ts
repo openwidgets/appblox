@@ -22,7 +22,7 @@ export async function GET(_request: Request, context: Context) {
   if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
 
   const { data: app, error } = await supabase.from("apps")
-    .select("id, name, status, visibility, version, published_version")
+    .select("id, name, status, visibility, version, published_version, pending_version")
     .eq("id", appId).maybeSingle();
   if (error || !app) return NextResponse.json({ error: "App not found or access denied." }, { status: 404 });
 
