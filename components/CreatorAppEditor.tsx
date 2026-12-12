@@ -155,7 +155,7 @@ export default function CreatorAppEditor({ appId, appName, runtimeOrigin }: Prop
             <h2 style={{ fontSize: 16, marginTop: 0 }}>AppBlox AI assistant</h2>
             <p style={{ fontSize: 12, color: "#bdb6d5" }}>Generates a suggestion for the selected {tab.toUpperCase()} file. Results are not inserted or executed until you review and choose Insert.</p>
             <label style={{ display: "block", fontSize: 12, marginBottom: 6 }}>Payer source</label>
-            <select aria-label="AI payer source" value="appblox" disabled style={{ width: "100%", marginBottom: 10 }}>
+            <select aria-label="AI payer source" defaultValue="appblox" disabled style={{ width: "100%", marginBottom: 10 }}>
               <option value="appblox">AppBlox-managed AI</option>
               <option value="user_byok" disabled>User BYOK — not connected</option>
               <option value="creator_byok" disabled>Creator BYOK — not connected</option>
