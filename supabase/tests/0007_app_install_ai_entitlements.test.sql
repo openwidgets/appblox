@@ -1,6 +1,6 @@
 -- Run with: supabase test db
 begin;
-select plan(7);
+select plan(8);
 
 select ok(
   has_function_privilege('authenticated', 'public.install_public_app(uuid)', 'EXECUTE')
@@ -26,6 +26,14 @@ select ok(
   has_function_privilege('authenticated', 'public.set_app_ai_policy(uuid,boolean,integer,integer)', 'EXECUTE')
   and not has_function_privilege('anon', 'public.set_app_ai_policy(uuid,boolean,integer,integer)', 'EXECUTE'),
   'only authenticated callers can request creator AI policy changes'
+);
+
+select ok(
+  has_function_privilege('authenticated',
+    'public.reserve_ai_usage(uuid,uuid,text,text,text,integer,integer)', 'EXECUTE')
+  and not has_function_privilege('anon',
+    'public.reserve_ai_usage(uuid,uuid,text,text,text,integer,integer)', 'EXECUTE'),
+  'AI usage reservation is callable by authenticated sessions only'
 );
 
 select ok(
