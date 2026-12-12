@@ -1,7 +1,7 @@
 # Adaptive Data Washing Gateway — initial policy engine
 
 ## Enforcement path
-Every AI generation request passes through the server-side washing policy before provider dispatch. The gateway authenticates the caller, verifies creator membership and external-processing consent, evaluates the declared classification plus supported high-confidence indicators, records a privacy-safe decision, and only then reserves usage and calls the configured provider.
+Every AI generation request passes through the server-side washing policy before provider dispatch. The gateway authenticates the caller, verifies creator membership or active app installation and creator-enabled AI policy, validates external-processing consent, evaluates the declared classification plus supported high-confidence indicators, records a privacy-safe decision, and only then reserves usage and calls the configured provider.
 
 A failed audit write is fail-closed: no provider request is made. Requests declared sensitive or matching supported high-risk indicators are blocked before dispatch. General/personal requests receive field-level transforms for detected email addresses, phone-like strings, credentials, and government-identifier patterns.
 
@@ -11,7 +11,7 @@ A failed audit write is fail-closed: no provider request is made. Requests decla
 - High-confidence payment-card (Luhn), government-ID-like, health-context, and financial-account-context indicators are blocked.
 - Email, phone, and credential patterns are replaced with `[REDACTED]` before provider dispatch.
 - The request body is never written to the privacy audit table. Audit metadata includes purpose, declared/effective classifications, category labels, transformation labels, aggregate counts, policy version, payer/provider and allow/block decision.
-- Direct anon/authenticated table access is revoked. The SECURITY DEFINER audit writer is executable only by `service_role`; the route invokes it through a server-only service client only after authenticating the caller and verifying creator membership with the caller's session. The writer independently verifies that supplied user ID has creator membership. The service-role key must never enter browser/runtime bundles.
+- Direct anon/authenticated table access is revoked. The SECURITY DEFINER audit writer is executable only by `service_role`; the route invokes it through a server-only service client only after authenticating the caller and verifying creator membership or active installation with the caller's session. The writer independently verifies the supplied user ID's creator or installed-app entitlement. The service-role key must never enter browser/runtime bundles.
 
 ## Limitations and safety boundary
 This is a conservative deterministic first policy engine, not complete DLP, semantic classification, anonymisation, or a guarantee that sensitive information cannot reach a provider. Pattern and keyword detectors have false negatives and false positives; names, contextual disclosures, images, attachments, encoded content, and novel identifiers are not comprehensively inspected. Caller-supplied classification is not trusted as the sole control. The policy blocks detected high-risk categories rather than attempting to redact them.
