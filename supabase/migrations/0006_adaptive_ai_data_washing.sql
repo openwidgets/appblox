@@ -22,6 +22,22 @@ create index if not exists ai_privacy_audit_user_app_created_idx on public.ai_pr
 alter table public.ai_privacy_audit_events enable row level security;
 revoke all on table public.ai_privacy_audit_events from anon, authenticated;
 
+-- Prevent accidental mutation even by future code paths that gain table privileges.
+create or replace function public.prevent_ai_privacy_audit_mutation()
+returns trigger
+language plpgsql
+set search_path = pg_catalog, public, pg_temp
+as $
+begin
+  raise exception 'AI privacy audit records are append-only' using errcode = '55000';
+end;
+$;
+revoke all on function public.prevent_ai_privacy_audit_mutation() from public, anon, authenticated;
+drop trigger if exists ai_privacy_audit_no_mutation on public.ai_privacy_audit_events;
+create trigger ai_privacy_audit_no_mutation
+before update or delete on public.ai_privacy_audit_events
+for each row execute function public.prevent_ai_privacy_audit_mutation();
+
 create or replace function public.record_ai_privacy_decision(
   target_request_id uuid, target_app_id uuid, target_declared_classification text,
   target_effective_classification text, target_detected_categories text[],
@@ -43,7 +59,25 @@ begin
      or target_policy_version <> 'adaptive-wash-v1'
      or coalesce(cardinality(target_detected_categories),0) > 12
      or coalesce(cardinality(target_transformations),0) > 12
-     or target_redaction_counts is null or octet_length(target_redaction_counts::text) > 2048 then
+     or coalesce(target_detected_categories, '{}'::text[]) <@ array[
+       'payment_card','health','financial_account','government_identifier',
+       'email','phone','credential'
+     ]::text[] is not true
+     or coalesce(target_transformations, '{}'::text[]) <@ array[
+       'email_redaction','phone_redaction','credential_redaction',
+       'government_id_redaction','no_pattern_match'
+     ]::text[] is not true
+     or target_redaction_counts is null
+     or jsonb_typeof(target_redaction_counts) <> 'object'
+     or jsonb_object_length(target_redaction_counts) <> 5
+     or (target_redaction_counts - array['email','phone','credential','governmentId','paymentCard']::text[]) <> '{}'::jsonb
+     or exists (
+       select 1 from jsonb_each(target_redaction_counts) e
+       where jsonb_typeof(e.value) <> 'number'
+          or (e.value #>> '{}')::numeric < 0
+          or (e.value #>> '{}')::numeric <> trunc((e.value #>> '{}')::numeric)
+     )
+     or octet_length(target_redaction_counts::text) > 2048 then
     raise exception 'Invalid AI privacy audit metadata' using errcode = '22023';
   end if;
   select a.tenant_id into tenant from public.apps a
