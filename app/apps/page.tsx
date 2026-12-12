@@ -11,13 +11,13 @@ export default async function AppsPage() {
 
   const [{ data: apps }, { data: installations }] = await Promise.all([
     supabase.from("apps")
-      .select("id, name, slug, description, version")
+      .select("id, name, slug, description, published_version")
       .eq("status", "published").eq("visibility", "public")
       .order("created_at", { ascending: false }),
     supabase.from("app_installations").select("app_id")
       .eq("user_id", user.id).is("revoked_at", null),
   ]);
-  const installedIds = (installations ?? []).map((item) => item.app_id);
+  const installedIds = (installations ?? []).map((item) => item.app_id);\n  const publicApps = (apps ?? []).map((app) => ({ ...app, version: app.published_version ?? 0 }));
   return (
     <main className="shell catalogue-shell">
       <nav className="nav">
@@ -29,7 +29,7 @@ export default async function AppsPage() {
         <h1>Apps made for<br /><em>what comes next.</em></h1>
         <p className="intro">Install public apps to add them to your AppBlox account. Each installation is separate and can be revoked at any time.</p>
       </header>
-      <AppCatalogue apps={apps ?? []} installedIds={installedIds} />
+      <AppCatalogue apps={publicApps} installedIds={installedIds} />
       <footer>Installing an app does not grant access to your private vault or other app data. Separate permissions are required.</footer>
     </main>
   );
