@@ -1,10 +1,9 @@
 # Open architecture decisions
 
-Do not silently infer answers to these unresolved decisions.
+The following decisions remain open. Decisions recorded in numbered ADRs are finalized and must not be treated as unresolved.
 
-1. AI credential priority: user BYOK first, creator BYOK first, or user-selected per app/request. Until decided, require explicit selection/policy.
-2. Private-data recovery: user-controlled recovery only, trusted contacts/devices, or another encrypted recovery design. Do not create a universal administrator decrypt key.
-3. App runtime isolation: select and validate the separate-origin sandbox and network egress architecture.
-4. Native wrapper technology: evaluate Capacitor or equivalent against app-store policies and required native integrations.
-5. Initial app portfolio: confirm which five additional apps join the original five prototype apps.
-6. AppBux model: define whether credits are non-transferable, redeemable, withdrawable, or usage entitlements; obtain legal/payment review before launch.
+1. **App runtime isolation:** select and validate the separate-origin sandbox and network egress architecture.
+2. **Native wrapper technology:** evaluate Capacitor or equivalent against app-store policies and required native integrations.
+3. **Initial ten-app catalogue:** confirm the exact ten app names, owners, readiness, and launch acceptance criteria. The launch count and platform scope are finalized; the catalogue contents are not.
+4. **AppBux model:** define whether credits are non-transferable, redeemable, withdrawable, or usage entitlements; obtain legal/payment review before launch.
+5. **Recovery mechanism implementation details:** select the cryptographic recovery construction, key derivation/wrapping approach, backup format, user experience, and recovery testing. The user-key plus encrypted recovery principle and user authorization requirement are finalized.
