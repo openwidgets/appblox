@@ -41,14 +41,20 @@ See [docs/architecture/overview.md](docs/architecture/overview.md), [docs/privac
 
 ## Current implementation status
 
-Implemented as an initial vertical slice:
-- Supabase-authenticated creator studio route.
-- Creator workspace creation through a narrowly scoped authenticated database function.
-- Workspace ownership membership created atomically with the workspace.
-- Private app draft creation using the signed-in user's Supabase session and row-level security.
-- Creator studio listing of the signed-in user's workspaces and their apps.
+The repository contains an early vertical slice, not a production platform.
 
-An initial isolated runtime host and platform-side MessageChannel frame component now exist in a separate deployable `runtime-host/` directory. The host is intentionally unconfigured until the platform origin is selected, is not yet mounted in a published-app route, and grants no app capabilities. Initial app-scoped storage and explicit consent APIs are implemented as server-mediated RPCs. The isolated runtime now has a narrow, user-approved storage message bridge for get/put/delete operations, with app/version-bound channel messages and per-app quotas. The component is not yet mounted in a published-app route; immutable app artifact retrieval, app installation/entitlement, client-side encryption/key management, network egress broker, isolated build workers, production-grade visual app editor and secure publishing/review pipeline, full Adaptive Data Washing Gateway and production AI orchestration, encrypted recovery, ten launch apps, and production-grade security/compliance operations remain unimplemented. A first private HTML/CSS/JavaScript editor, mutable draft persistence, and immutable numbered source snapshots have been added in an open draft PR; its isolated preview requires a separately hosted runtime origin. The editor has not been typechecked, integration-tested, or security-reviewed. A first authenticated AI Gateway foundation now includes OpenAI/Anthropic server adapters, exact model allowlisting, explicit payer source, external-processing consent, best-effort pattern redaction, sensitive-classification blocking, and atomic daily usage reservations. Only AppBlox-managed AI is enabled; user/creator BYOK, currency billing and provider failover remain unavailable. An initial end-user entitlement layer now includes a public app catalogue with install/uninstall controls, explicit creator-enabled AI policy, and per-user request/output limits; creator owners/admins manage policy from the Creator Studio app list. pgTAP integration scenarios are authored but still require execution against a disposable Supabase project. This AI slice has not been typechecked, migration-tested, or security-reviewed. The earlier prototype and starter package are reference material, not evidence that these features are implemented.
+Implemented:
+- Supabase-authenticated creator workspace and private app drafts.
+- HTML/CSS/JavaScript editing, private mutable draft persistence, immutable numbered snapshots, and isolated preview support.
+- A separately deployable runtime host and published-app launch route. Creator code is not executed on the AppBlox origin; runtime deployment and browser security validation are still required.
+- A creator release workflow: submit an immutable snapshot, record security/privacy/content-rights attestations, explicitly publish, and roll back to a previously reviewed snapshot. A published app keeps serving its current release while a later candidate is under review.
+- Server/database controls prevent browser clients from directly changing publication state or editing immutable snapshots.
+- Central AI Gateway foundation with server-side provider adapters, explicit payer source and external-processing consent, heuristic data washing, sensitive-classification blocking, and usage reservations. Only AppBlox-managed AI is enabled; user/creator BYOK, monetary billing and provider failover remain unavailable.
+- End-user app installation and creator-controlled AI policy foundation.
+
+The release attestation is a creator self-review, not an independent AppBlox moderation, malware, security, or legal review. Runtime host deployment, independent artifact signing/digest verification, malware scanning, browser matrix and network-egress testing, independent penetration testing, and legal/privacy review remain release gates. The data-washing implementation is heuristic and does not guarantee anonymisation. The storage envelope label does not implement client-side encryption or zero-knowledge key management.
+
+Still unimplemented or incomplete: production vault encryption and recovery, secure BYOK onboarding/rotation, full billing and AppBux economy, production-grade DLP, AI streaming/RAG/agents/multimodal orchestration, mobile wrappers, complete social/marketplace features, ten launch apps, independent app moderation, and production security/compliance operations. The exact ten-app catalogue remains to be finalized.
 
 ## Development
 
