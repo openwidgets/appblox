@@ -45,6 +45,7 @@ export default function CreatorPublicationPanel({ appId }: { appId: string }) {
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Release action failed.");
+      if (action === "submit") { setSecurity(false); setPrivacy(false); setRights(false); setNote(""); }
       await load();
       setMessage(`${action[0].toUpperCase() + action.slice(1)} completed for v${targetVersion}.`);
     } catch (error) {
@@ -66,7 +67,7 @@ export default function CreatorPublicationPanel({ appId }: { appId: string }) {
           {state.versions.map((item) => <option key={item.version} value={item.version}>v{item.version} · {new Date(item.created_at).toLocaleString()}{approvedVersions.has(item.version) ? " · reviewed" : ""}</option>)}
         </select>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button type="button" disabled={busy || !state.canPublish || !version || isReview} onClick={() => void act("submit")}>Submit selected version for review</button>
+          <button type="button" disabled={busy || !state.canPublish || !version} onClick={() => void act("submit")}>Submit / replace pending candidate</button>
           {isReview ? <button type="button" disabled={busy || !state.canPublish || !version || Number(version) !== state.app.pending_version || !approvedVersions.has(Number(version))} onClick={() => void act("publish")}>Publish reviewed version</button> : null}
         </div>
         {isReview ? <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid #39334f" }}>
