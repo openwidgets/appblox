@@ -205,7 +205,7 @@ export default function CreatorAppEditor({ appId, appName, runtimeOrigin }: Prop
   const editorValue = draft[tab];
   return (
     <section style={{ padding: "28px 0 48px" }}>
-      <p className="eyebrow">PRIVATE APP EDITOR</p>
+      <p className="eyebrow">CREATOR APP EDITOR</p>
       <h1 style={{ marginBottom: 8 }}>{appName}</h1>
       <p className="intro">Drafts and immutable snapshots are separate from the public release. Publishing requires a distinct owner/admin reviewer.</p>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", margin: "20px 0" }}>
