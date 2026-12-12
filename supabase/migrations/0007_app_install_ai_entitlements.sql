@@ -153,7 +153,7 @@ begin
     coalesce(sum(input_chars),0)::integer into daily_calls, daily_output, daily_chars
   from public.ai_usage_events where user_id = actor and app_id = target_app_id
     and created_at >= date_trunc('day', now());
-  if daily_calls >= policy.daily_requests_per_user or daily_output + target_output_tokens > 30000
+  if daily_calls >= ai_policy.daily_requests_per_user or daily_output + target_output_tokens > 30000
      or daily_chars + target_input_chars > 300000 then
     raise exception 'Daily AI allowance reached for this app' using errcode = '54000';
   end if;
