@@ -12,6 +12,10 @@ jobs:
         with:
           node-version: 20
       - run: npm install
+      - name: Report dependency advisories
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e 'const a=require("./npm-audit.json"); for (const [name,v] of Object.entries(a.vulnerabilities || {})) console.log(JSON.stringify({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable,via:v.via.map(x=>typeof x === "string" ? x : {name:x.name,title:x.title,url:x.url,range:x.range})})); console.log("summary", JSON.stringify(a.metadata?.vulnerabilities || {}))'
       - run: npm test
       - run: npm run typecheck
       - run: npm run build
