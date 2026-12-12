@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 type Policy = {
   enabled: boolean;
@@ -36,7 +36,7 @@ export default function AppAiPolicyPanel({ appId }: { appId: string }) {
     return () => { active = false; };
   }, [appId]);
 
-  async function save(event: React.FormEvent<HTMLFormElement>) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !loaded) return;
     setBusy(true); setError(""); setNotice("");
