@@ -5,6 +5,7 @@ import AppRuntimeFrame from "@/components/AppRuntimeFrame";
 
 type Draft = { html: string; css: string; js: string };
 type Version = { version: number; created_at: string };
+type ReleaseEvent = { version: number; event_type: string; created_at: string; actor_id: string };
 type Props = { appId: string; appName: string; runtimeOrigin: string };
 
 const initial: Draft = {
@@ -16,10 +17,16 @@ const initial: Draft = {
 export default function CreatorAppEditor({ appId, appName, runtimeOrigin }: Props) {
   const [draft, setDraft] = useState<Draft>(initial);
   const [versions, setVersions] = useState<Version[]>([]);
+  const [releases, setReleases] = useState<ReleaseEvent[]>([]);
+  const [releaseBusy, setReleaseBusy] = useState(false);
+  const [releaseNotice, setReleaseNotice] = useState("");
+  const [reviewNotes, setReviewNotes] = useState("");
+  const [rollbackVersion, setRollbackVersion] = useState("");
+  const [rollbackReason, setRollbackReason] = useState("");
   const [tab, setTab] = useState<keyof Draft>("html");
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("Loading private draft…");
+  const [message, setMessage] = useState("Loading creator workspace…");
   const [revision, setRevision] = useState(0);
   const [aiPrompt, setAiPrompt] = useState("");
   const [aiResult, setAiResult] = useState("");
@@ -40,14 +47,16 @@ export default function CreatorAppEditor({ appId, appName, runtimeOrigin }: Prop
       .then(async (response) => {
         const body = await response.json();
         if (!response.ok) throw new Error(body.error || "Could not load draft.");
-        return body as { draft: Draft; versions: Version[] };
+        return body as { draft: Draft; versions: Version[]; releases?: ReleaseEvent[] };
       })
       .then((body) => {
         if (!active) return;
         setDraft(body.draft);
         setVersions(body.versions);
+        setReleases(body.releases ?? []);
+        setRollbackVersion(String(body.versions.find((item) => item.version > 0)?.version ?? ""));
         setLoaded(true);
-        setMessage("Private draft loaded.");
+        setMessage("Creator workspace loaded.");
       })
       .catch((error) => { if (active) setMessage(error instanceof Error ? error.message : "Could not load draft."); });
     return () => { active = false; };
@@ -80,6 +89,53 @@ export default function CreatorAppEditor({ appId, appName, runtimeOrigin }: Prop
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Version creation failed.");
     } finally { setBusy(false); }
+  }
+
+
+  async function submitForReview() {
+    setReleaseBusy(true); setReleaseNotice("Submitting immutable version for review…");
+    try {
+      const response = await fetch(`/api/creator/apps/${encodeURIComponent(appId)}/release/submit`, { method: "POST" });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "Could not submit release.");
+      setReleaseNotice("Release submitted. A different workspace owner or admin must review and publish it.");
+      const refreshed = await fetch(`/api/creator/apps/${encodeURIComponent(appId)}/draft`, { cache: "no-store" }).then((res) => res.json());
+      setReleases(refreshed.releases ?? []);
+    } catch (error) {
+      setReleaseNotice(error instanceof Error ? error.message : "Could not submit release.");
+    } finally { setReleaseBusy(false); }
+  }
+
+  async function publishReviewedRelease() {
+    setReleaseBusy(true); setReleaseNotice("Publishing reviewed release…");
+    try {
+      const response = await fetch(`/api/creator/apps/${encodeURIComponent(appId)}/release/publish`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ notes: reviewNotes }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "Could not publish release.");
+      setReleaseNotice(`Version ${body.version} is now published.`);
+      window.location.reload();
+    } catch (error) {
+      setReleaseNotice(error instanceof Error ? error.message : "Could not publish release.");
+    } finally { setReleaseBusy(false); }
+  }
+
+  async function rollbackRelease() {
+    if (!rollbackVersion || !rollbackReason.trim()) return;
+    setReleaseBusy(true); setReleaseNotice("Rolling back published version…");
+    try {
+      const response = await fetch(`/api/creator/apps/${encodeURIComponent(appId)}/release/rollback`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ version: Number(rollbackVersion), reason: rollbackReason }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "Rollback failed.");
+      setReleaseNotice(`App rolled back to version ${body.version}.`);
+      window.location.reload();
+    } catch (error) {
+      setReleaseNotice(error instanceof Error ? error.message : "Rollback failed.");
+    } finally { setReleaseBusy(false); }
   }
 
   async function generateWithAi() {
@@ -130,7 +186,7 @@ export default function CreatorAppEditor({ appId, appName, runtimeOrigin }: Prop
     <section style={{ padding: "28px 0 48px" }}>
       <p className="eyebrow">PRIVATE APP EDITOR</p>
       <h1 style={{ marginBottom: 8 }}>{appName}</h1>
-      <p className="intro">Changes remain private until a separate reviewed publishing flow is implemented.</p>
+      <p className="intro">Drafts and immutable snapshots are separate from the public release. Publishing requires a distinct owner/admin reviewer.</p>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", margin: "20px 0" }}>
         <button type="button" onClick={() => void saveDraft()} disabled={!loaded || busy}>Save draft</button>
         <button type="button" onClick={() => void createVersion()} disabled={!loaded || busy}>Create version snapshot</button>
@@ -184,6 +240,29 @@ export default function CreatorAppEditor({ appId, appName, runtimeOrigin }: Prop
           <ol style={{ color: "#c7c0dc", fontSize: 13 }}>
             {versions.map((item) => <li key={item.version}>v{item.version} · {new Date(item.created_at).toLocaleString()}</li>)}
           </ol>
+          <section style={{ margin: "18px 0", padding: 14, border: "1px solid #39334f", borderRadius: 12, background: "#151220" }}>
+            <h2 style={{ fontSize: 16, marginTop: 0 }}>Release workflow</h2>
+            <p style={{ fontSize: 12, color: "#bdb6d5" }}>Save your draft, create a version snapshot, then submit that immutable version. A different workspace owner/admin must approve and publish it. Publishing is disabled until the separate runtime host is configured.</p>
+            <button type="button" onClick={() => void submitForReview()} disabled={!loaded || busy || releaseBusy || versions.length === 0}>Submit latest version for review</button>
+            <label style={{ display: "block", fontSize: 12, margin: "12px 0 6px" }}>Reviewer notes (optional)</label>
+            <textarea value={reviewNotes} onChange={(event) => setReviewNotes(event.target.value)} maxLength={2000} rows={2} style={{ width: "100%", padding: 10, borderRadius: 8, background: "#100e19", color: "#f1edff", border: "1px solid #39334f" }} />
+            <button type="button" onClick={() => void publishReviewedRelease()} disabled={releaseBusy || !runtimeOrigin}>Approve and publish pending release</button>
+            {versions.length > 1 ? (
+              <>
+                <label style={{ display: "block", fontSize: 12, margin: "14px 0 6px" }}>Rollback target version</label>
+                <select value={rollbackVersion} onChange={(event) => setRollbackVersion(event.target.value)} style={{ width: "100%", marginBottom: 8 }}>
+                  {versions.map((item) => <option key={item.version} value={item.version}>Version {item.version}</option>)}
+                </select>
+                <textarea value={rollbackReason} onChange={(event) => setRollbackReason(event.target.value)} maxLength={1000} rows={2} placeholder="Explain why this rollback is needed (at least 8 characters)." style={{ width: "100%", padding: 10, borderRadius: 8, background: "#100e19", color: "#f1edff", border: "1px solid #39334f" }} />
+                <button type="button" onClick={() => void rollbackRelease()} disabled={releaseBusy || !rollbackReason.trim() || !runtimeOrigin}>Rollback published app</button>
+              </>
+            ) : null}
+            {releaseNotice ? <p role="status" style={{ fontSize: 12, color: "#c7c0dc" }}>{releaseNotice}</p> : null}
+            <h3 style={{ fontSize: 14 }}>Release audit history</h3>
+            <ol style={{ color: "#c7c0dc", fontSize: 12 }}>
+              {releases.map((event, index) => <li key={`${event.event_type}-${event.version}-${event.created_at}-${index}`}>v{event.version} · {event.event_type.replace("_", " ")} · {new Date(event.created_at).toLocaleString()}</li>)}
+            </ol>
+          </section>
         </section>
         <section style={{ minWidth: 0 }}>
           <h2 style={{ fontSize: 16, margin: "0 0 8px" }}>Live preview</h2>
