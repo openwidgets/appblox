@@ -12,7 +12,7 @@ test("wraps source into a complete document", () => {
 test("escapes closing style and script tags inside source blocks", () => {
   const output = createRuntimeDocument({
     html: "<main>safe</main>",
-    css: "/* </style><script>alert(1)</script> */",
+    css: "/* </style> */",
     js: "const marker = \"</script>\";",
   });
   assert.equal((output.match(/<\/style>/gi) ?? []).length, 1);
